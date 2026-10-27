@@ -8,8 +8,10 @@
 #' @param model_dir pasta com os rds por grupo e experimento (`<Grupo>__<Experimento>.rds`)
 #' @param exp_a,exp_b experimentos (A - B)
 #' @param flux coluna de fluxo (padrao "net_flux"; se nao existir, usa land_flux + ocean_flux)
+#' @param by_group se TRUE devolve o incremento de cada grupo (sem resumir entre grupos), usado no teste controlado (osse_delta)
 #' @return tibble: lon, lat, year, month, inc_mean, inc_sd (entre grupos), n_models, a_mean, b_mean
-mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", flux = "net_flux") {
+#'         (com by_group = TRUE: lon, lat, year, month, group, inc, v_a, v_b)
+mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", flux = "net_flux", by_group = FALSE) {
   lf <- function(exp) {
     f <- list.files(model_dir, paste0("__", exp, "\\.rds$"), full.names = TRUE)
     f[!grepl("EnsMean|EnsStd", f)]
@@ -29,7 +31,8 @@ mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGI
   })
   all <- do.call(rbind, one)
   all <- all[is.finite(all$inc), ]
-  agg <- stats::aggregate(cbind(inc, v_a, v_b) ~ lon + lat + year + month, all, mean)
+  if (by_group) return(tibble::as_tibble(all[, c("lon", "lat", "year", "month", "group", "inc", "v_a", "v_b")]))
+  agg <-stats::aggregate(cbind(inc, v_a, v_b) ~ lon + lat + year + month, all, mean)
   sdv <- stats::aggregate(inc ~ lon + lat + year + month, all, stats::sd)
   nn <- stats::aggregate(inc ~ lon + lat + year + month, all, length)
   out <- merge(merge(agg, sdv, by = c("lon", "lat", "year", "month"), suffixes = c("_mean", "_sd")), nn, by = c("lon", "lat", "year", "month"))
