@@ -409,6 +409,18 @@ osse$annual_r; osse$balance_total
 saveRDS(osse, "output/osse_delta.rds")
 plot_osse(osse, "figs_osse")
 
+# 10b. Separando os efeitos no teste controlado: qual experimento faz o papel do satelite e qual e a referencia ----------------------
+#      1) LNLG - IS contra o fluxo direto do LNLGIS (secao 10); 2) contra o fluxo direto do LNLG (mesma assimilacao);
+#      3) contra o incremento LNLG - IS (a referencia coerente com o que o delta mede); 4) LNLGIS - IS contra o LNLGIS direto
+osse_scn <- list(
+  "1. LNLG - IS  vs  LNLGIS direct"        = osse,
+  "2. LNLG - IS  vs  LNLG direct"          = osse_delta(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "direct"),
+  "3. LNLG - IS  vs  LNLG - IS (increment)" = osse_delta(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "increment"),
+  "4. LNLGIS - IS  vs  LNLGIS direct"      = osse_delta(biomes = biomas, exp_sim = "LNLGIS", exp_bkg = "IS", exp_flux = "LNLGIS", ref = "direct"))
+scn <- compare_osse(osse_scn, "figs_osse")
+scn$table             # mediana e faixa entre os modelos: r (celula x mes e anual) e inclinacao, por cenario e grupo
+saveRDS(osse_scn, "output/osse_scenarios.rds")
+
 # 11. Amostragem do satelite e modelos nulos ------------------------------------------------------------------------------------------
 #     cobertura (fracao de celulas x meses com estimativa, por bioma e mes; Amazonia chuvosa x seca), representatividade da
 #     referencia (net_flux do LNLGIS) nas celulas amostradas e permutacao da estimativa no tempo, no espaco e em ambos
