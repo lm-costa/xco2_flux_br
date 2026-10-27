@@ -65,11 +65,12 @@ compare_increment <- function(df_comp, inc, full_ref, biomes, years = 2015:2023,
 #' Figuras da comparacao com o incremento (LNLGIS - IS) e com o total (LNLGIS)
 #' @param cmp saida de compare_increment() (precisa de $inc e $total com balance_year, flux_monthly e cells)
 #' @param out_dir pasta de saida
-plot_increment <- function(cmp, out_dir = "figs_increment") {
+#' @param exp_a experimento do incremento (A - IS) e do total, usado nos rotulos (padrao "LNLGIS")
+plot_increment <- function(cmp, out_dir = "figs_increment", exp_a = "LNLGIS") {
   library(ggplot2); dir.create(out_dir, showWarnings = FALSE)
   en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
   lab_g <- function(x) factor(unname(en[x]), levels = unname(en))
-  nm <- c(est = "Estimated (delta)", inc = "LNLGIS − IS (OCO-2 increment)", tot = "LNLGIS (total)")
+  nm <- c(est = "Estimated (delta)", inc = paste0(exp_a, " − IS (OCO-2 increment)"), tot = paste0(exp_a, " (total)"))
   cols <- setNames(c("#0B6E6E", "#D55E00", "#4D4D4D"), nm); shp <- setNames(c(16, 17, 15), nm); lty <- setNames(c("solid", "solid", "22"), nm)
   th <- theme_bw(base_size = 10, base_family = "Times New Roman") + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
         strip.background = element_rect(fill = "grey92"), strip.text = element_text(face = "bold"))
