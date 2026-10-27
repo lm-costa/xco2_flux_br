@@ -1,4 +1,4 @@
-#' Teste controlado (OSSE) do metodo delta com o XCO2 simulado pelos modelos do MIP
+#' Teste controlado com dados sinteticos do metodo delta (XCO2 simulado pelos modelos do MIP)
 #'
 #' Reproduz a estimativa real, mas com o XCO2 simulado por cada modelo do MIP no lugar do observado, amostrado nas sondagens
 #' reais do OCO-2. O XCO2 que faz o papel da observacao do satelite e o simulado do experimento `exp_sim` (LNLG: assimila so o
@@ -7,6 +7,8 @@
 #' resultado e comparado ao fluxo DIRETO do mesmo modelo no experimento `exp_flux` (LNLGIS, a mesma referencia da comparacao real).
 #' Nao ha erro de observacao: o que sobra de diferenca vem da conversao (f_a, tau, coluna homogenea), da amostragem do satelite e
 #' de a referencia conter mais do que o delta captura.
+#' Limites: nao e um OSSE completo (sem erro de observacao, sem recuperacao inversa) e nao mostra que o fluxo e identificavel a partir do
+#' XCO2; mostra quanto do fluxo de um modelo o delta reproduz dentro do mundo desse modelo (um limite superior para os dados reais).
 #'
 #' @param xco2_dir pasta com os rds de XCO2 por grupo e experimento (`<Grupo>__<Experimento>.rds`, saida do mip_extractor)
 #' @param flux_dir pasta com os rds de fluxo por grupo e experimento (`<Grupo>__<Experimento>.rds`)
@@ -24,7 +26,7 @@
 #' @return lista: metrics (grupo do MIP x Brasil/bioma: bias, rmse, r, slope em celula x mes), balance_year (Tg C),
 #'         balance_total (Tg C, com a razao estimado/verdadeiro), annual_r (r do balanco anual, por modelo e grupo),
 #'         summary (mediana e faixa entre os modelos), n_soundings
-osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fluxes_MIP_completo",
+synthetic_test <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fluxes_MIP_completo",
                        exp_sim = "LNLG", exp_bkg = "IS", exp_flux = "LNLGIS",
                        biomes, years = 2015:2023, tau_days = 2.5, flux_fraction = 0.2, min_days = 1, groups = NULL,
                        max_abs_delta = 15, ref = c("direct", "increment")) {
@@ -35,7 +37,7 @@ osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fl
   gs <- Reduce(intersect, c(list(grp(fa), grp(fb), grp(ff)), if (ref_mode == "increment") list(grp(fbk))))
   if (!is.null(groups)) gs <- intersect(gs, groups)
   if (!length(gs)) stop("nenhum grupo com XCO2 nos dois experimentos e fluxo no de referencia")
-  message(sprintf("OSSE: %d grupos (%s); delta = %s - %s, referencia = %s do %s", length(gs), paste(gs, collapse = ", "), exp_sim, exp_bkg, if (ref_mode == "direct") "fluxo direto" else paste0("incremento ", exp_flux, " - ", exp_bkg), exp_flux))
+  message(sprintf("Teste sintetico: %d grupos (%s); delta = %s - %s, referencia = %s do %s", length(gs), paste(gs, collapse = ", "), exp_sim, exp_bkg, if (ref_mode == "direct") "fluxo direto" else paste0("incremento ", exp_flux, " - ", exp_bkg), exp_flux))
 
   one <- lapply(gs, function(g) {
     a <- readRDS(fa[grp(fa) == g]); b <- readRDS(fb[grp(fb) == g])
@@ -93,20 +95,20 @@ osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fl
 }
 
 #' Figuras do teste controlado: balanco anual (modelo x recuperado) por bioma e resumo das metricas entre os modelos
-#' @param osse saida de osse_delta()
+#' @param syn saida de synthetic_test()
 #' @param out_dir pasta de saida
-plot_osse <- function(osse, out_dir = "figs_osse") {
+plot_synthetic <- function(syn, out_dir = "figs_synthetic") {
   library(ggplot2); dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
   en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
   lab_g <- function(x) factor(unname(en[x]), levels = unname(en))
   th <- theme_bw(base_size = 10, base_family = "Times New Roman") + theme(panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey92"),
         strip.text = element_text(face = "bold"), legend.position = "none")
   save <- function(p, f, w, h) { ragg::agg_png(file.path(out_dir, f), width = w, height = h, units = "in", res = 300); print(p); grDevices::dev.off() }
-  p <- osse$params
+  p <- syn$params
 
   # 1. balanco anual: fluxo direto do modelo (x) contra o recuperado pelo delta com o XCO2 simulado (y)
-  by <- osse$balance_year; by$g <- lab_g(by$group)
-  lab <- osse$summary; lab$g <- lab_g(lab$group)
+  by <- syn$balance_year; by$g <- lab_g(by$group)
+  lab <- syn$summary; lab$g <- lab_g(lab$group)
   lab$txt <- sprintf("median r = %.2f\nmedian slope = %.2f", lab$r_annual, lab$slope)
   p1 <- ggplot(by, aes(ref_TgC, est_TgC, colour = model)) + geom_abline(linetype = "22", colour = "grey35") + geom_hline(yintercept = 0, colour = "grey80", linewidth = 0.25) +
     geom_vline(xintercept = 0, colour = "grey80", linewidth = 0.25) + geom_point(size = 1.1, alpha = 0.8) +
@@ -114,12 +116,12 @@ plot_osse <- function(osse, out_dir = "figs_osse") {
     facet_wrap(~g, scales = "free", ncol = 4) +
     labs(x = bquote("Model annual balance, "*.(p$exp_flux)*" net flux (Tg C yr"^-1*")"),
          y = bquote("Annual balance recovered from simulated XCO"[2]*" ("*.(p$exp_sim)*" − "*.(p$exp_bkg)*", Tg C yr"^-1*")")) + th
-  save(p1, "osse_annual_scatter.png", 11, 6.5)
+  save(p1, "synthetic_annual_scatter.png", 11, 6.5)
 
   # 2. r (celula x mes e anual) e inclinacao, por grupo (um ponto por modelo). A razao do balanco total (estimado / modelo)
   #    fica na tabela, mas e instavel quando o total do modelo e proximo de zero; a inclinacao mede o mesmo vies de escala
-  mt <- osse$metrics; mt$g <- lab_g(mt$group)
-  ar <- osse$annual_r; ar$g <- lab_g(ar$group)
+  mt <- syn$metrics; mt$g <- lab_g(mt$group)
+  ar <- syn$annual_r; ar$g <- lab_g(ar$group)
   k3 <- "Slope (estimate on model, cell × month)"
   d <- rbind(data.frame(g = mt$g, v = mt$r, k = "r (cell × month)"), data.frame(g = ar$g, v = ar$r_annual, k = "r (annual balance)"),
              data.frame(g = mt$g, v = mt$slope, k = k3))
@@ -127,15 +129,15 @@ plot_osse <- function(osse, out_dir = "figs_osse") {
   p2 <- ggplot(d, aes(g, v)) + geom_hline(data = data.frame(k = factor(k3, levels = levels(d$k)), y = 1), aes(yintercept = y), colour = "grey50", linetype = "22") +
     geom_boxplot(outlier.shape = NA, fill = "grey90", colour = "grey30", linewidth = 0.35, width = 0.6) + geom_jitter(width = 0.15, size = 0.9, alpha = 0.7, colour = "#0B6E6E") +
     facet_wrap(~k, scales = "free_y", ncol = 1) + labs(x = NULL, y = NULL) + th + theme(axis.text.x = element_text(angle = 25, hjust = 1))
-  save(p2, "osse_summary.png", 7.5, 8)
+  save(p2, "synthetic_summary.png", 7.5, 8)
   invisible(list(p1 = p1, p2 = p2))
 }
 
 #' Compara cenarios do teste controlado (qual experimento faz o papel do satelite e qual e a referencia)
-#' @param scn lista nomeada de saidas de osse_delta() (um elemento por cenario)
+#' @param scn lista nomeada de saidas de synthetic_test() (um elemento por cenario)
 #' @param out_dir pasta de saida das figuras (NULL = nao salva)
 #' @return lista: table (mediana e faixa entre os modelos de r em celula x mes, r anual e inclinacao, por cenario e grupo) e plot
-compare_osse <- function(scn, out_dir = "figs_osse") {
+compare_synthetic <- function(scn, out_dir = "figs_synthetic") {
   library(ggplot2)
   en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
   tab <- do.call(rbind, lapply(names(scn), function(k) { s <- as.data.frame(scn[[k]]$summary); s$scenario <- k; s }))
@@ -153,6 +155,6 @@ compare_osse <- function(scn, out_dir = "figs_osse") {
     facet_wrap(~metric, scales = "free_y", ncol = 1) + scale_fill_brewer(palette = "Set2") + labs(x = NULL, y = NULL, fill = NULL) +
     theme_bw(base_size = 10, base_family = "Times New Roman") + theme(legend.position = "bottom", panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey92"),
           strip.text = element_text(face = "bold"), axis.text.x = element_text(angle = 25, hjust = 1)) + guides(fill = guide_legend(ncol = 1))
-  if (!is.null(out_dir)) { dir.create(out_dir, showWarnings = FALSE, recursive = TRUE); ragg::agg_png(file.path(out_dir, "osse_scenarios.png"), width = 8.5, height = 9.5, units = "in", res = 300); print(p); grDevices::dev.off() }
+  if (!is.null(out_dir)) { dir.create(out_dir, showWarnings = FALSE, recursive = TRUE); ragg::agg_png(file.path(out_dir, "synthetic_scenarios.png"), width = 8.5, height = 9.5, units = "in", res = 300); print(p); grDevices::dev.off() }
   list(table = tibble::as_tibble(tab), plot = p)
 }

@@ -396,30 +396,30 @@ pw <- readRDS("data/nasa_power/power_cell_month.rds")
 clim_maps <- plot_climate_maps(pw, biomas, south_america, years = 2015:2023, out = "figs_climate/climate_maps_supp1.png")
 clim_maps$by_biome                     # media por bioma de cada variavel
 
-# 10. Teste controlado (OSSE): o delta aplicado ao XCO2 simulado pelos modelos do MIP ----------------------------------------------
+# 10. Teste controlado com dados sinteticos: o delta aplicado ao XCO2 simulado pelos modelos do MIP ----------------------------------------------
 #     Reproduz a estimativa real com o XCO2 simulado no lugar do observado. A "observacao do satelite" e o XCO2 simulado do
 #     experimento LNLG (assimila so o OCO-2 sobre terra, sem in situ, para nao carregar o vies das observacoes in situ) e o fundo
 #     e o do experimento IS, como na estimativa real. O delta (LNLG - IS) passa pela mesma conversao (f_a, tau) e agregacao, e a
 #     referencia e o fluxo direto (net_flux) do mesmo modelo no experimento LNLGIS, a mesma referencia da comparacao real (secao 5).
-osse <- osse_delta("data/xco2_pre_processed", "data/Fluxes_MIP_completo",
+syn <- synthetic_test("data/xco2_pre_processed", "data/Fluxes_MIP_completo",
                    exp_sim = "LNLG", exp_bkg = "IS", exp_flux = "LNLGIS",
                    biomes = biomas, years = 2015:2023, tau_days = 2.5, flux_fraction = 0.2)
-osse$summary          # mediana (e faixa) entre os 16 modelos: r (celula x mes e anual), inclinacao, razao do balanco total, f_a/tau implicado
-osse$annual_r; osse$balance_total
-saveRDS(osse, "output/osse_delta.rds")
-plot_osse(osse, "figs_osse")
+syn$summary          # mediana (e faixa) entre os 16 modelos: r (celula x mes e anual), inclinacao, razao do balanco total, f_a/tau implicado
+syn$annual_r; syn$balance_total
+saveRDS(syn, "output/synthetic_test.rds")
+plot_synthetic(syn, "figs_synthetic")
 
 # 10b. Separando os efeitos no teste controlado: qual experimento faz o papel do satelite e qual e a referencia ----------------------
 #      1) LNLG - IS contra o fluxo direto do LNLGIS (secao 10); 2) contra o fluxo direto do LNLG (mesma assimilacao);
 #      3) contra o incremento LNLG - IS (a referencia coerente com o que o delta mede); 4) LNLGIS - IS contra o LNLGIS direto
-osse_scn <- list(
-  "1. LNLG - IS  vs  LNLGIS direct"        = osse,
-  "2. LNLG - IS  vs  LNLG direct"          = osse_delta(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "direct"),
-  "3. LNLG - IS  vs  LNLG - IS (increment)" = osse_delta(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "increment"),
-  "4. LNLGIS - IS  vs  LNLGIS direct"      = osse_delta(biomes = biomas, exp_sim = "LNLGIS", exp_bkg = "IS", exp_flux = "LNLGIS", ref = "direct"))
-scn <- compare_osse(osse_scn, "figs_osse")
+syn_scn <- list(
+  "1. LNLG - IS  vs  LNLGIS direct"        = syn,
+  "2. LNLG - IS  vs  LNLG direct"          = synthetic_test(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "direct"),
+  "3. LNLG - IS  vs  LNLG - IS (increment)" = synthetic_test(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "increment"),
+  "4. LNLGIS - IS  vs  LNLGIS direct"      = synthetic_test(biomes = biomas, exp_sim = "LNLGIS", exp_bkg = "IS", exp_flux = "LNLGIS", ref = "direct"))
+scn <- compare_synthetic(syn_scn, "figs_synthetic")
 scn$table             # mediana e faixa entre os modelos: r (celula x mes e anual) e inclinacao, por cenario e grupo
-saveRDS(osse_scn, "output/osse_scenarios.rds")
+saveRDS(syn_scn, "output/synthetic_scenarios.rds")
 
 # 11. Amostragem do satelite e modelos nulos ------------------------------------------------------------------------------------------
 #     cobertura (fracao de celulas x meses com estimativa, por bioma e mes; Amazonia chuvosa x seca), representatividade da

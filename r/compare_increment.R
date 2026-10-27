@@ -8,7 +8,7 @@
 #' @param model_dir pasta com os rds por grupo e experimento (`<Grupo>__<Experimento>.rds`)
 #' @param exp_a,exp_b experimentos (A - B)
 #' @param flux coluna de fluxo (padrao "net_flux"; se nao existir, usa land_flux + ocean_flux)
-#' @param by_group se TRUE devolve o incremento de cada grupo (sem resumir entre grupos), usado no teste controlado (osse_delta)
+#' @param by_group se TRUE devolve o incremento de cada grupo (sem resumir entre grupos), usado no teste controlado (synthetic_test)
 #' @return tibble: lon, lat, year, month, inc_mean, inc_sd (entre grupos), n_models, a_mean, b_mean
 #'         (com by_group = TRUE: lon, lat, year, month, group, inc, v_a, v_b)
 mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", flux = "net_flux", by_group = FALSE) {
