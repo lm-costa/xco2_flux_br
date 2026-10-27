@@ -150,6 +150,8 @@ Os scripts ficam em `r/` e são carregados pelo `main.R` (`purrr::map(list.files
 | `disturbance.R` | `aq1km_download()`, `aq1km_aggregate()`, `prodes_aggregate()`, `map_disturbance_annual()`, `save_disturbance_maps()`, `compare_disturbance()`: fogo e desmatamento |
 | `compare_models.R` | `compare_models()`, `plot_models()`, `plot_biome_scatter()`, `compare_models_monthly()`, `plot_models_flux()`, `plot_seasonal_cycle()`: comparação modelo a modelo do MIP |
 | `compare_increment.R` | `mip_increment()`, `compare_increment()`, `plot_increment()`, `increment_disturbance()`, `plot_increment_disturbance()`: comparação com o incremento do OCO-2 (LNLGIS − IS) |
+| `osse_delta.R` | `osse_delta()`, `plot_osse()`: teste controlado (OSSE), delta aplicado ao XCO2 simulado pelos modelos do MIP |
+| `sampling_null.R` | `sampling_coverage()`, `null_models()`, `plot_sampling()`: cobertura do satélite, efeito da amostragem e modelos nulos por permutação |
 | `beta_fco2.R`, `compare_beta.R` | método beta (legado; ver seção 1) |
 
 Ordem de uso típica:
@@ -222,6 +224,8 @@ Do mensal para o anual e o total: a versão `indep` soma em quadratura (`sqrt(Σ
 - O transporte atmosférico não é modelado: o ΔXCO2 de uma célula reflete também os fluxos a montante. A concordância melhora em médias anuais e regionais.
 - Sinal e ruído: com os parâmetros usados, um fluxo de 0,3 g C m⁻² d⁻¹ equivale a cerca de 0,9 ppm de ΔXCO2, parecido com a incerteza de uma sondagem (≈ 1 ppm). Um deslocamento do fundo (≈ +0,27 ppm) é indistinguível de uma fonte líquida persistente.
 - Amostragem: só há células × meses com sondagens válidas (cerca de 33% da área e do tempo do Brasil, 22% na Amazônia); os balanços anuais se referem às células pareadas, não aos biomas inteiros.
+- Teste controlado (seção 10 do `main.R`): aplicado ao XCO2 simulado pelos 16 modelos do MIP, o método com `f_a` = 0,2 e `τ` = 2,5 d recupera o incremento do próprio modelo com r mediano de 0,46 (célula × mês) e 0,64 (balanço anual do Brasil), mas só com cerca de 11% da amplitude (inclinação mediana 0,11, faixa de 0,09 a 0,19 entre os modelos). Uma inclinação 1 pediria `f_a`/`τ` ≈ 0,7 d⁻¹, contra 0,08 d⁻¹ usado. A razão entre os balanços totais é instável (o total do modelo fica perto de zero), por isso a inclinação é a medida de escala.
+- Modelos nulos (seção 11): o r em célula × mês (0,33 com o incremento) supera as permutações no tempo (0,18) e no espaço (0,04); o r do balanço anual supera o nulo no tempo no Brasil, na Amazônia, na Caatinga e no Cerrado, mas não na Mata Atlântica e no Pampa. A Amazônia é amostrada em 7% a 15% das células × meses entre dezembro e abril, e as células amostradas têm incremento médio maior que o conjunto (viés de +0,12 g C m⁻² d⁻¹).
 - O fundo (IS) e o fluxo de referência (LNLGIS) vêm do mesmo MIP, então a comparação não é independente. O fluxo do `LNLGIS` contém também a parte já restrita pelos dados *in situ*; ver o teste com `LNLGIS − IS` na seção 8.
 - Não há validação com observações independentes (perfis aéreos, torres de fluxo) neste repositório.
 - Poucos anos por célula (5–9): correlações anuais com fogo, desmatamento e clima são fracas e com IC largos.
@@ -239,6 +243,8 @@ Todas rodam a partir de `data/comparison_new.rds` e estão nas seções do `main
 | 7 | fogo (AQ1KM) e desmatamento (PRODES) agregados em 1°, mapas anuais e associação (Spearman, IC por bootstrap) com os fluxos | `data/fire/`, `data/prodes/`, `figs_disturbance/`, `output/compare_*.rds` |
 | 8 e 8b | comparação modelo a modelo do MIP (balanço anual, médias mensais e ciclo sazonal) | `output/compare_models*.rds`, `figs_manuscript/` |
 | 9 e 9b | **exploratório:** comparação com o incremento do OCO-2, `LNLGIS − IS` (grupo a grupo, 16 grupos), e sua associação com fogo e desmatamento | `output/compare_increment.rds`, `output/increment_disturbance.rds`, `figs_increment/` |
+| 10 | **teste controlado (OSSE):** mesma conversão (`f_a`, `τ`) aplicada ao XCO2 simulado (LNLGIS − IS) de cada um dos 16 modelos nas sondagens reais, comparada ao incremento de fluxo do próprio modelo; mede o viés intrínseco do método, sem erro de observação | `output/osse_delta.rds`, `figs_osse/` |
+| 11 | **amostragem e modelos nulos:** fração de células × meses com estimativa (por bioma e mês; Amazônia chuvosa × seca), representatividade da referência nas células amostradas e permutação da estimativa no tempo, no espaço e em ambos (1000 permutações) | `output/sampling_null.rds`, `figs_sampling/` |
 
 As figuras do artigo e do material suplementar estão em `figs_manuscript/`, `figs_climate/`, `figs_disturbance/` e `figs_increment/`. O teste com o incremento (seções 9 e 9b) ainda é uma hipótese: depende de como o incremento é definido e não está no texto principal do artigo.
 
