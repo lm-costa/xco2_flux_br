@@ -4,17 +4,17 @@
 #' representa o conjunto todo, usando a propria referencia do MIP como "verdade": compara o fluxo medio da referencia nas
 #' celulas x meses amostradas com o das celulas x meses de toda a grade.
 #'
-#' @param cells celulas x mes pareadas (ex.: `compare_increment(...)$inc$cells`), com lon, lat, year, month, est, ref, biome
+#' @param cells celulas x mes pareadas (ex.: `compare_flux(...)$cells`, com o fluxo direto do MIP), com lon, lat, year, month, est, ref, biome
 #'              e, se houver, n_days
 #' @param full_ref referencia em todas as celulas x meses da grade (lon, lat, year, month e a coluna `ref_col`)
 #' @param biomes sf dos biomas
-#' @param ref_col coluna da referencia em `full_ref` (padrao "inc_mean", incremento LNLGIS - IS)
+#' @param ref_col coluna da referencia em `full_ref` (padrao "net_flux", fluxo direto do LNLGIS)
 #' @param years anos considerados
 #' @param wet_months meses da estacao chuvosa da Amazonia (padrao dezembro a maio)
 #' @return lista: by_biome_month (fracao amostrada por bioma e mes), by_biome_year, by_cell (fracao de meses amostrados por
 #'         celula), season_amazon (chuvosa x seca), effect (media da referencia: amostrado x todos, por bioma x ano) e
 #'         effect_summary (r e vies entre anos, por bioma)
-sampling_coverage <- function(cells, full_ref, biomes, ref_col = "inc_mean", years = 2015:2023, wet_months = c(12, 1:5)) {
+sampling_coverage <- function(cells, full_ref, biomes, ref_col = "net_flux", years = 2015:2023, wet_months = c(12, 1:5)) {
   fr <- as.data.frame(full_ref[full_ref$year %in% years & is.finite(full_ref[[ref_col]]), c("lon", "lat", "year", "month", ref_col)])
   names(fr)[5] <- "ref_all"
   xy <- unique(fr[, c("lon", "lat")]); xy$biome <- .cells_biome(xy, biomes)
@@ -70,7 +70,7 @@ sampling_coverage <- function(cells, full_ref, biomes, ref_col = "inc_mean", yea
 #' Estatisticas: r em celula x mes (Brasil) e r do balanco anual (Tg C, 9 anos) por grupo (Brasil e biomas). A diferenca entre
 #' o observado e o nulo "time" mede a habilidade temporal; entre o observado e o nulo "space", a habilidade espacial.
 #'
-#' @param cells celulas x mes pareadas (`compare_increment(...)$inc$cells`): lon, lat, year, month, est, ref, biome, area_m2, ndays
+#' @param cells celulas x mes pareadas (`compare_flux(...)$cells`): lon, lat, year, month, est, ref, biome, area_m2, ndays
 #' @param n_perm numero de permutacoes por esquema
 #' @param seed semente
 #' @param schemes esquemas a rodar
@@ -148,7 +148,7 @@ plot_sampling <- function(cov, nul, biomes, south_america = NULL, out_dir = "fig
     coord_sf(xlim = c(-74.5, -34), ylim = c(-34, 5.5), expand = FALSE) + labs(x = NULL, y = NULL) + th
   save(p2, "coverage_map.png", 6.5, 6)
 
-  # 3. a referencia nas celulas amostradas representa a de toda a grade? (media anual do incremento, por bioma)
+  # 3. a referencia nas celulas amostradas representa a de toda a grade? (media anual do fluxo de referencia, por bioma)
   e <- cov$effect; e$g <- lab_g(e$group); s <- cov$effect_summary; s$g <- lab_g(s$group)
   s$txt <- sprintf("r = %.2f\nbias = %.3f", s$r_years, s$bias)
   p3 <- ggplot(e, aes(mean_all, mean_sampled)) + geom_abline(linetype = "22", colour = "grey35") + geom_point(size = 1.6, colour = "#0B6E6E") +
