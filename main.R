@@ -396,6 +396,22 @@ pw <- readRDS("data/nasa_power/power_cell_month.rds")
 clim_maps <- plot_climate_maps(pw, biomas, south_america, years = 2015:2023, out = "figs_climate/climate_maps_supp1.png")
 clim_maps$by_biome                     # media por bioma de cada variavel
 
+# 9c. Dados reais contra o incremento LNLG - IS (satelite sem in situ) -----------------------------------------------------------
+#     O LNLG assimila so o OCO-2 sobre terra, entao LNLG - IS e a referencia coerente com o delta (satelite menos fundo in situ) e
+#     nao carrega o vies das observacoes in situ do lado do satelite. Mesma comparacao da secao 9, mais amostragem e nulos nessa referencia.
+inc_lg    <- mip_increment("data/Fluxes_MIP_completo", exp_a = "LNLG", exp_b = "IS")
+full_lnlg <- readr::read_rds("data/Fluxes_MIP_completo/EnsMean__LNLG.rds") |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
+cmp_lg <- compare_increment(df0, inc_lg, full_lnlg, biomas, min_days = 1, ref_factor = 1)
+cmp_lg$inc$metrics; cmp_lg$total$metrics                         # celula x mes: incremento LNLG - IS vs total (LNLG direto)
+cmp_lg$inc$balance_year; cmp_lg$total$balance_year               # balanco anual (Tg C)
+saveRDS(list(inc = cmp_lg$inc[c("balance_year", "metrics", "flux_monthly")], total = cmp_lg$total[c("balance_year", "metrics", "flux_monthly")]),
+        "output/compare_increment_lnlg.rds")
+plot_increment(cmp_lg, "figs_increment_lnlg", exp_a = "LNLG")
+cov_lg <- sampling_coverage(cmp_lg$inc$cells, inc_lg, biomas, ref_col = "inc_mean", years = 2015:2023)
+nul_lg <- null_models(cmp_lg$inc$cells, n_perm = 1000, seed = 1)
+saveRDS(list(coverage = cov_lg, null_summary = nul_lg$summary, n_perm = nul_lg$n_perm), "output/sampling_null_lnlg.rds")
+plot_sampling(cov_lg, nul_lg, biomas, south_america, "figs_sampling_lnlg")
+
 # 10. Teste controlado com dados sinteticos: o delta aplicado ao XCO2 simulado pelos modelos do MIP ----------------------------------------------
 #     Reproduz a estimativa real com o XCO2 simulado no lugar do observado. A "observacao do satelite" e o XCO2 simulado do
 #     experimento LNLG (assimila so o OCO-2 sobre terra, sem in situ, para nao carregar o vies das observacoes in situ) e o fundo
