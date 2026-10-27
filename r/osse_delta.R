@@ -1,46 +1,54 @@
 #' Teste controlado (OSSE) do metodo delta com o XCO2 simulado pelos modelos do MIP
 #'
-#' Aplica a mesma conversao delta -> fluxo (fco2_from_delta) e a mesma agregacao (agg_xco2_flux) ao XCO2 simulado por cada
-#' modelo do MIP, amostrado nas sondagens reais do OCO-2, e compara o resultado ao fluxo conhecido do proprio modelo.
-#' Para cada grupo, o "delta" e o XCO2 simulado do experimento A (LNLGIS) menos o do experimento B (IS), nas mesmas sondagens,
-#' e a referencia e o incremento de fluxo do mesmo grupo (LNLGIS - IS). Nao ha erro de observacao nem de transporte: o que
-#' sobra de diferenca vem da propria conversao (f_a, tau, coluna homogenea) e da amostragem do satelite (celulas x meses com
-#' sondagem), isto e, do vies intrinseco do metodo.
+#' Reproduz a estimativa real, mas com o XCO2 simulado por cada modelo do MIP no lugar do observado, amostrado nas sondagens
+#' reais do OCO-2. O XCO2 que faz o papel da observacao do satelite e o simulado do experimento `exp_sim` (LNLG: assimila so o
+#' OCO-2 sobre terra, sem in situ, para nao carregar o vies das observacoes in situ) e o fundo e o simulado do experimento `exp_bkg`
+#' (IS), como na estimativa real. O delta passa pela mesma conversao (fco2_from_delta) e pela mesma agregacao (agg_xco2_flux), e o
+#' resultado e comparado ao fluxo DIRETO do mesmo modelo no experimento `exp_flux` (LNLGIS, a mesma referencia da comparacao real).
+#' Nao ha erro de observacao: o que sobra de diferenca vem da conversao (f_a, tau, coluna homogenea), da amostragem do satelite e
+#' de a referencia conter mais do que o delta captura.
 #'
 #' @param xco2_dir pasta com os rds de XCO2 por grupo e experimento (`<Grupo>__<Experimento>.rds`, saida do mip_extractor)
 #' @param flux_dir pasta com os rds de fluxo por grupo e experimento (`<Grupo>__<Experimento>.rds`)
-#' @param exp_a,exp_b experimentos (A - B)
+#' @param exp_sim experimento cujo XCO2 simulado faz o papel da observacao do satelite
+#' @param exp_bkg experimento do fundo (o mesmo da estimativa real)
+#' @param exp_flux experimento do fluxo de referencia (direto, nao o incremento)
 #' @param biomes sf dos biomas
 #' @param years anos da comparacao
 #' @param tau_days,flux_fraction parametros da conversao (os mesmos do main.R)
 #' @param min_days minimo de dias com sondagem por celula x mes
-#' @param groups vetor com os grupos a usar (NULL = todos os que tem os dois experimentos nos dois conjuntos)
+#' @param groups vetor com os grupos a usar (NULL = todos os que tem XCO2 nos dois experimentos e fluxo no de referencia)
+#' @param max_abs_delta descarta sondagens com |delta| acima deste valor (ppm); remove valores simulados espurios (o LNLG do CTE-FMI
+#'                      tem diferencas de ate 6000 ppm em cerca de 1700 sondagens); nos demais modelos remove poucas ou nenhuma
 #' @return lista: metrics (grupo do MIP x Brasil/bioma: bias, rmse, r, slope em celula x mes), balance_year (Tg C),
 #'         balance_total (Tg C, com a razao estimado/verdadeiro), annual_r (r do balanco anual, por modelo e grupo),
 #'         summary (mediana e faixa entre os modelos), n_soundings
-osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS",
-                       biomes, years = 2015:2023, tau_days = 2.5, flux_fraction = 0.2, min_days = 1, groups = NULL) {
-  inc <- mip_increment(flux_dir, exp_a, exp_b, by_group = TRUE)
-  lf <- function(exp) list.files(xco2_dir, paste0("__", exp, "\\.rds$"), full.names = TRUE)
+osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fluxes_MIP_completo",
+                       exp_sim = "LNLG", exp_bkg = "IS", exp_flux = "LNLGIS",
+                       biomes, years = 2015:2023, tau_days = 2.5, flux_fraction = 0.2, min_days = 1, groups = NULL,
+                       max_abs_delta = 15) {
+  lf <-function(dir, exp) { f <- list.files(dir, paste0("__", exp, "\\.rds$"), full.names = TRUE); f[!grepl("EnsMean|EnsStd", f)] }
   grp <- function(f) sub("__.*$", "", basename(f))
-  fa <- lf(exp_a); fb <- lf(exp_b)
-  gs <- Reduce(intersect, list(grp(fa), grp(fb), unique(inc$group)))
+  fa <- lf(xco2_dir, exp_sim); fb <- lf(xco2_dir, exp_bkg); ff <- lf(flux_dir, exp_flux)
+  gs <- Reduce(intersect, list(grp(fa), grp(fb), grp(ff)))
   if (!is.null(groups)) gs <- intersect(gs, groups)
-  if (!length(gs)) stop("nenhum grupo com XCO2 e fluxo nos dois experimentos")
-  message(sprintf("OSSE: %d grupos (%s)", length(gs), paste(gs, collapse = ", ")))
+  if (!length(gs)) stop("nenhum grupo com XCO2 nos dois experimentos e fluxo no de referencia")
+  message(sprintf("OSSE: %d grupos (%s); delta = %s - %s, referencia = fluxo direto do %s", length(gs), paste(gs, collapse = ", "), exp_sim, exp_bkg, exp_flux))
 
   one <- lapply(gs, function(g) {
     a <- readRDS(fa[grp(fa) == g]); b <- readRDS(fb[grp(fb) == g])
     m <- merge(a[, c("lon", "lat", "time", "datetime", "xco2_sim", "psurf", "tcwv")], b[, c("lon", "lat", "time", "xco2_sim")],
                by = c("lon", "lat", "time"), suffixes = c("_a", "_b"))
     m$delta <- m$xco2_sim_a - m$xco2_sim_b
+    bad <- !is.finite(m$delta) | abs(m$delta) > max_abs_delta   # valores simulados espurios (ex.: CTE-FMI, ate 6000 ppm)
+    n_bad <- sum(bad); m <- m[!bad, ]
     m <- fco2_from_delta(m, delta = "delta", method = "massa", tau_days = tau_days, flux_fraction = flux_fraction)
-    ref <- inc[inc$group == g, c("lon", "lat", "year", "month", "inc")]; names(ref)[5] <- "net_flux"
+    ref <- .mip_flux_group(ff[grp(ff) == g])
     ag <- agg_xco2_flux(m, ref, vars = "fco2", method = "dois_estagios", min_days = min_days, join = "inner")
     r <- suppressMessages(compare_flux(ag, flux_all = ref, biomes = biomes, years = years, min_days = min_days, plot = FALSE))
     tag <- function(x) { x$model <- g; x }
     list(metrics = tag(r$metrics), balance_year = tag(r$balance_year), balance_total = tag(r$balance_total),
-         n = data.frame(model = g, n_soundings = nrow(m), mean_delta = mean(m$delta, na.rm = TRUE), sd_delta = stats::sd(m$delta, na.rm = TRUE)))
+         n = data.frame(model = g, n_soundings = nrow(m), n_removed = n_bad, mean_delta = mean(m$delta, na.rm = TRUE), sd_delta = stats::sd(m$delta, na.rm = TRUE)))
   })
   bind <- function(k) do.call(rbind, lapply(one, `[[`, k))
   metrics <- bind("metrics"); by <- bind("balance_year"); bt <- bind("balance_total"); n <- bind("n")
@@ -67,10 +75,18 @@ osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fl
   rownames(sm) <- NULL
   list(metrics = tibble::as_tibble(metrics), balance_year = tibble::as_tibble(by), balance_total = tibble::as_tibble(bt),
        annual_r = tibble::as_tibble(annual_r), summary = tibble::as_tibble(sm), n_soundings = tibble::as_tibble(n),
-       params = list(tau_days = tau_days, flux_fraction = flux_fraction, exp_a = exp_a, exp_b = exp_b, years = years))
+       params = list(tau_days = tau_days, flux_fraction = flux_fraction, exp_sim = exp_sim, exp_bkg = exp_bkg, exp_flux = exp_flux, years = years))
 }
 
-#' Figuras do teste controlado: balanco anual (verdadeiro x OSSE) por bioma e resumo das metricas entre os modelos
+# fluxo direto (net_flux, ou land + ocean) de um grupo e experimento, no formato do agg_xco2_flux()/compare_flux()
+.mip_flux_group <- function(file, flux = "net_flux") {
+  d <- readRDS(file)
+  if (!flux %in% names(d)) d[[flux]] <- d$land_flux + d$ocean_flux
+  d <- d[is.finite(d[[flux]]), c("lon", "lat", "year", "month", flux)]
+  d$lon <- round(d$lon, 4); d$lat <- round(d$lat, 4); names(d)[5] <- "net_flux"; d
+}
+
+#' Figuras do teste controlado: balanco anual (modelo x recuperado) por bioma e resumo das metricas entre os modelos
 #' @param osse saida de osse_delta()
 #' @param out_dir pasta de saida
 plot_osse <- function(osse, out_dir = "figs_osse") {
@@ -80,23 +96,24 @@ plot_osse <- function(osse, out_dir = "figs_osse") {
   th <- theme_bw(base_size = 10, base_family = "Times New Roman") + theme(panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey92"),
         strip.text = element_text(face = "bold"), legend.position = "none")
   save <- function(p, f, w, h) { ragg::agg_png(file.path(out_dir, f), width = w, height = h, units = "in", res = 300); print(p); grDevices::dev.off() }
+  p <- osse$params
 
-  # 1. balanco anual: fluxo verdadeiro do modelo (x) contra o recuperado pelo delta com o XCO2 simulado (y)
+  # 1. balanco anual: fluxo direto do modelo (x) contra o recuperado pelo delta com o XCO2 simulado (y)
   by <- osse$balance_year; by$g <- lab_g(by$group)
   lab <- osse$summary; lab$g <- lab_g(lab$group)
-  lab$txt <- sprintf("median r = %.2f\nratio = %.2f", lab$r_annual, lab$ratio_total)
+  lab$txt <- sprintf("median r = %.2f\nmedian slope = %.2f", lab$r_annual, lab$slope)
   p1 <- ggplot(by, aes(ref_TgC, est_TgC, colour = model)) + geom_abline(linetype = "22", colour = "grey35") + geom_hline(yintercept = 0, colour = "grey80", linewidth = 0.25) +
     geom_vline(xintercept = 0, colour = "grey80", linewidth = 0.25) + geom_point(size = 1.1, alpha = 0.8) +
     geom_text(data = lab, aes(x = -Inf, y = Inf, label = txt), inherit.aes = FALSE, hjust = -0.05, vjust = 1.2, size = 2.5, family = "Times New Roman") +
     facet_wrap(~g, scales = "free", ncol = 4) +
-    labs(x = expression("Model annual balance, LNLGIS − IS (Tg C yr"^-1*")"), y = expression("Annual balance recovered from simulated XCO"[2]*" (Tg C yr"^-1*")")) + th
+    labs(x = bquote("Model annual balance, "*.(p$exp_flux)*" net flux (Tg C yr"^-1*")"),
+         y = bquote("Annual balance recovered from simulated XCO"[2]*" ("*.(p$exp_sim)*" − "*.(p$exp_bkg)*", Tg C yr"^-1*")")) + th
   save(p1, "osse_annual_scatter.png", 11, 6.5)
 
-  # 2. r (celula x mes e anual) e razao do balanco total, por grupo (um ponto por modelo)
+  # 2. r (celula x mes e anual) e inclinacao, por grupo (um ponto por modelo). A razao do balanco total (estimado / modelo)
+  #    fica na tabela, mas e instavel quando o total do modelo e proximo de zero; a inclinacao mede o mesmo vies de escala
   mt <- osse$metrics; mt$g <- lab_g(mt$group)
   ar <- osse$annual_r; ar$g <- lab_g(ar$group)
-  # a razao do balanco total (estimado / modelo) e instavel quando o total do modelo e proximo de zero; a inclinacao
-  # (estimado sobre modelo, celula x mes) mede o mesmo vies de escala e e estavel
   k3 <- "Slope (estimate on model, cell × month)"
   d <- rbind(data.frame(g = mt$g, v = mt$r, k = "r (cell × month)"), data.frame(g = ar$g, v = ar$r_annual, k = "r (annual balance)"),
              data.frame(g = mt$g, v = mt$slope, k = k3))
