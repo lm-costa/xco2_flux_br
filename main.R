@@ -397,9 +397,12 @@ clim_maps <- plot_climate_maps(pw, biomas, south_america, years = 2015:2023, out
 clim_maps$by_biome                     # media por bioma de cada variavel
 
 # 10. Teste controlado (OSSE): o delta aplicado ao XCO2 simulado pelos modelos do MIP ----------------------------------------------
-#     Mesma conversao (f_a, tau) e mesma agregacao, mas com o XCO2 simulado (LNLGIS - IS) nas sondagens reais do OCO-2, e a
-#     referencia e o incremento de fluxo do proprio modelo. Mede o vies intrinseco do metodo, sem erro de observacao.
-osse <- osse_delta("data/xco2_pre_processed", "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS",
+#     Reproduz a estimativa real com o XCO2 simulado no lugar do observado. A "observacao do satelite" e o XCO2 simulado do
+#     experimento LNLG (assimila so o OCO-2 sobre terra, sem in situ, para nao carregar o vies das observacoes in situ) e o fundo
+#     e o do experimento IS, como na estimativa real. O delta (LNLG - IS) passa pela mesma conversao (f_a, tau) e agregacao, e a
+#     referencia e o fluxo direto (net_flux) do mesmo modelo no experimento LNLGIS, a mesma referencia da comparacao real (secao 5).
+osse <- osse_delta("data/xco2_pre_processed", "data/Fluxes_MIP_completo",
+                   exp_sim = "LNLG", exp_bkg = "IS", exp_flux = "LNLGIS",
                    biomes = biomas, years = 2015:2023, tau_days = 2.5, flux_fraction = 0.2)
 osse$summary          # mediana (e faixa) entre os 16 modelos: r (celula x mes e anual), inclinacao, razao do balanco total, f_a/tau implicado
 osse$annual_r; osse$balance_total
@@ -408,10 +411,12 @@ plot_osse(osse, "figs_osse")
 
 # 11. Amostragem do satelite e modelos nulos ------------------------------------------------------------------------------------------
 #     cobertura (fracao de celulas x meses com estimativa, por bioma e mes; Amazonia chuvosa x seca), representatividade da
-#     referencia nas celulas amostradas e permutacao da estimativa no tempo, no espaco e em ambos (1000 permutacoes)
-cov <- sampling_coverage(cmp_inc$inc$cells, inc, biomas, ref_col = "inc_mean", years = 2015:2023)
+#     referencia (net_flux do LNLGIS) nas celulas amostradas e permutacao da estimativa no tempo, no espaco e em ambos
+#     (1000 permutacoes), usando as celulas x meses pareadas da secao 5 (res$cells)
+df_flux_r <- df_flux |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
+cov <- sampling_coverage(res$cells, df_flux_r, biomas, ref_col = "net_flux", years = 2015:2023)
 cov$by_biome_month; cov$season_amazon; cov$effect_summary
-nul <- null_models(cmp_inc$inc$cells, n_perm = 1000, seed = 1)
+nul <- null_models(res$cells, n_perm = 1000, seed = 1)
 nul$summary           # observado, nulo (media, dp, percentil 95) e p por esquema x estatistica x grupo
 saveRDS(list(coverage = cov, null_summary = nul$summary, n_perm = nul$n_perm), "output/sampling_null.rds")
 plot_sampling(cov, nul, biomas, south_america, "figs_sampling")
