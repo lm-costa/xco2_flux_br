@@ -12,7 +12,8 @@
 #' @param flux_dir pasta com os rds de fluxo por grupo e experimento (`<Grupo>__<Experimento>.rds`)
 #' @param exp_sim experimento cujo XCO2 simulado faz o papel da observacao do satelite
 #' @param exp_bkg experimento do fundo (o mesmo da estimativa real)
-#' @param exp_flux experimento do fluxo de referencia (direto, nao o incremento)
+#' @param exp_flux experimento do fluxo de referencia (por padrao o fluxo direto, nao o incremento)
+#' @param ref "direct" (net_flux do exp_flux) ou "increment" (net_flux do exp_flux menos o do exp_bkg, do mesmo grupo)
 #' @param biomes sf dos biomas
 #' @param years anos da comparacao
 #' @param tau_days,flux_fraction parametros da conversao (os mesmos do main.R)
@@ -26,14 +27,15 @@
 osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fluxes_MIP_completo",
                        exp_sim = "LNLG", exp_bkg = "IS", exp_flux = "LNLGIS",
                        biomes, years = 2015:2023, tau_days = 2.5, flux_fraction = 0.2, min_days = 1, groups = NULL,
-                       max_abs_delta = 15) {
-  lf <-function(dir, exp) { f <- list.files(dir, paste0("__", exp, "\\.rds$"), full.names = TRUE); f[!grepl("EnsMean|EnsStd", f)] }
+                       max_abs_delta = 15, ref = c("direct", "increment")) {
+  ref_mode <- match.arg(ref)
+  lf <- function(dir, exp) { f <- list.files(dir, paste0("__", exp, "\\.rds$"), full.names = TRUE); f[!grepl("EnsMean|EnsStd", f)] }
   grp <- function(f) sub("__.*$", "", basename(f))
-  fa <- lf(xco2_dir, exp_sim); fb <- lf(xco2_dir, exp_bkg); ff <- lf(flux_dir, exp_flux)
-  gs <- Reduce(intersect, list(grp(fa), grp(fb), grp(ff)))
+  fa <- lf(xco2_dir, exp_sim); fb <- lf(xco2_dir, exp_bkg); ff <- lf(flux_dir, exp_flux); fbk <- lf(flux_dir, exp_bkg)
+  gs <- Reduce(intersect, c(list(grp(fa), grp(fb), grp(ff)), if (ref_mode == "increment") list(grp(fbk))))
   if (!is.null(groups)) gs <- intersect(gs, groups)
   if (!length(gs)) stop("nenhum grupo com XCO2 nos dois experimentos e fluxo no de referencia")
-  message(sprintf("OSSE: %d grupos (%s); delta = %s - %s, referencia = fluxo direto do %s", length(gs), paste(gs, collapse = ", "), exp_sim, exp_bkg, exp_flux))
+  message(sprintf("OSSE: %d grupos (%s); delta = %s - %s, referencia = %s do %s", length(gs), paste(gs, collapse = ", "), exp_sim, exp_bkg, if (ref_mode == "direct") "fluxo direto" else paste0("incremento ", exp_flux, " - ", exp_bkg), exp_flux))
 
   one <- lapply(gs, function(g) {
     a <- readRDS(fa[grp(fa) == g]); b <- readRDS(fb[grp(fb) == g])
@@ -44,6 +46,10 @@ osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fl
     n_bad <- sum(bad); m <- m[!bad, ]
     m <- fco2_from_delta(m, delta = "delta", method = "massa", tau_days = tau_days, flux_fraction = flux_fraction)
     ref <- .mip_flux_group(ff[grp(ff) == g])
+    if (ref_mode == "increment") {
+      r0 <- .mip_flux_group(fbk[grp(fbk) == g]); names(r0)[5] <- "v0"
+      ref <- merge(ref, r0, by = c("lon", "lat", "year", "month")); ref$net_flux <- ref$net_flux - ref$v0; ref$v0 <- NULL
+    }
     ag <- agg_xco2_flux(m, ref, vars = "fco2", method = "dois_estagios", min_days = min_days, join = "inner")
     r <- suppressMessages(compare_flux(ag, flux_all = ref, biomes = biomes, years = years, min_days = min_days, plot = FALSE))
     tag <- function(x) { x$model <- g; x }
@@ -75,7 +81,7 @@ osse_delta <- function(xco2_dir = "data/xco2_pre_processed", flux_dir = "data/Fl
   rownames(sm) <- NULL
   list(metrics = tibble::as_tibble(metrics), balance_year = tibble::as_tibble(by), balance_total = tibble::as_tibble(bt),
        annual_r = tibble::as_tibble(annual_r), summary = tibble::as_tibble(sm), n_soundings = tibble::as_tibble(n),
-       params = list(tau_days = tau_days, flux_fraction = flux_fraction, exp_sim = exp_sim, exp_bkg = exp_bkg, exp_flux = exp_flux, years = years))
+       params = list(tau_days = tau_days, flux_fraction = flux_fraction, exp_sim = exp_sim, exp_bkg = exp_bkg, exp_flux = exp_flux, ref = ref_mode, years = years))
 }
 
 # fluxo direto (net_flux, ou land + ocean) de um grupo e experimento, no formato do agg_xco2_flux()/compare_flux()
@@ -123,4 +129,30 @@ plot_osse <- function(osse, out_dir = "figs_osse") {
     facet_wrap(~k, scales = "free_y", ncol = 1) + labs(x = NULL, y = NULL) + th + theme(axis.text.x = element_text(angle = 25, hjust = 1))
   save(p2, "osse_summary.png", 7.5, 8)
   invisible(list(p1 = p1, p2 = p2))
+}
+
+#' Compara cenarios do teste controlado (qual experimento faz o papel do satelite e qual e a referencia)
+#' @param scn lista nomeada de saidas de osse_delta() (um elemento por cenario)
+#' @param out_dir pasta de saida das figuras (NULL = nao salva)
+#' @return lista: table (mediana e faixa entre os modelos de r em celula x mes, r anual e inclinacao, por cenario e grupo) e plot
+compare_osse <- function(scn, out_dir = "figs_osse") {
+  library(ggplot2)
+  en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
+  tab <- do.call(rbind, lapply(names(scn), function(k) { s <- as.data.frame(scn[[k]]$summary); s$scenario <- k; s }))
+  tab <- tab[, c("scenario", "group", "n_models", "r_cellmonth", "r_cellmonth_min", "r_cellmonth_max", "r_annual", "r_annual_min", "r_annual_max", "slope", "slope_min", "slope_max")]
+  long <- do.call(rbind, lapply(names(scn), function(k) {
+    m <- scn[[k]]$metrics; a <- scn[[k]]$annual_r
+    rbind(data.frame(scenario = k, group = m$group, model = m$model, metric = "r (cell × month)", v = m$r),
+          data.frame(scenario = k, group = a$group, model = a$model, metric = "r (annual balance)", v = a$r_annual),
+          data.frame(scenario = k, group = m$group, model = m$model, metric = "Slope (estimate on model)", v = m$slope))
+  }))
+  long$g <- factor(unname(en[long$group]), levels = unname(en)); long$scenario <- factor(long$scenario, levels = names(scn))
+  long$metric <- factor(long$metric, levels = c("r (cell × month)", "r (annual balance)", "Slope (estimate on model)"))
+  p <- ggplot(long, aes(g, v, fill = scenario)) + geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.3) +
+    geom_boxplot(outlier.size = 0.6, linewidth = 0.3, width = 0.75, position = position_dodge(0.8)) +
+    facet_wrap(~metric, scales = "free_y", ncol = 1) + scale_fill_brewer(palette = "Set2") + labs(x = NULL, y = NULL, fill = NULL) +
+    theme_bw(base_size = 10, base_family = "Times New Roman") + theme(legend.position = "bottom", panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey92"),
+          strip.text = element_text(face = "bold"), axis.text.x = element_text(angle = 25, hjust = 1)) + guides(fill = guide_legend(ncol = 1))
+  if (!is.null(out_dir)) { dir.create(out_dir, showWarnings = FALSE, recursive = TRUE); ragg::agg_png(file.path(out_dir, "osse_scenarios.png"), width = 8.5, height = 9.5, units = "in", res = 300); print(p); grDevices::dev.off() }
+  list(table = tibble::as_tibble(tab), plot = p)
 }
