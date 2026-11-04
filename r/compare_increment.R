@@ -8,11 +8,13 @@
 #' @param model_dir pasta com os rds por grupo e experimento (`<Grupo>__<Experimento>.rds`)
 #' @param exp_a,exp_b experimentos (A - B)
 #' @param flux coluna de fluxo (padrao "net_flux"; se nao existir, usa land_flux + ocean_flux)
+#' @param exclude grupos a excluir (nome antes de "__"), como em mip_ensemble()
 #' @return tibble: lon, lat, year, month, inc_mean, inc_sd (entre grupos), n_models, a_mean, b_mean
-mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", flux = "net_flux") {
+mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", flux = "net_flux", exclude = character(0)) {
   lf <- function(exp) {
     f <- list.files(model_dir, paste0("__", exp, "\\.rds$"), full.names = TRUE)
-    f[!grepl("EnsMean|EnsStd", f)]
+    f <- f[!grepl("EnsMean|EnsStd", f)]
+    f[!(sub("__.*$", "", basename(f)) %in% exclude)]
   }
   grp <- function(f) sub("__.*$", "", basename(f))
   fa <- lf(exp_a); fb <- lf(exp_b); common <- intersect(grp(fa), grp(fb))

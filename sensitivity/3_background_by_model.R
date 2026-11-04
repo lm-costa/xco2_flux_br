@@ -1,5 +1,6 @@
-source("C:/Users/luism/AppData/Local/Temp/claude/D--R-xco2-flux-br/aca67c70-3b11-41db-b590-5ec4e323c2af/scratchpad/variant_lib.R")
-ens <- readRDS("data/xco2_pre_processed/ensemble/ensemble__IS.rds")
+# Fundo = IS do proprio grupo x media do IS (12 grupos, caso base), contra o LNLGIS do proprio grupo; so sondagens com flag 1
+source("D:/R/xco2_flux_br/sensitivity/variant_lib.R")
+ens <- add_assimilate_flag(readRDS("data/xco2_pre_processed/ensemble/ensemble__IS.rds")) |> filter(assimilate_flag == 1)
 ens$biome <- biome_of(ens); key <- function(x) paste(x$time, round(x$lon, 4), round(x$lat, 4)); ens$k <- key(ens)
 bio_cache <- setNames(ens$biome, ens$k)
 run_v2 <- function(df, ref_flux) {   # igual run_variant, mas com o bioma ja calculado
@@ -27,7 +28,7 @@ for (m in models) {
   if (!is.null(r1) && !is.null(r2)) { out[[m]] <- bind_rows(smm(r1, m, "ensemble mean"), smm(r2, m, "own IS")); cat(m, "ok\n") } else cat(m, "falhou\n")
   saveRDS(bind_rows(out), "C:/Users/luism/AppData/Local/Temp/sens333.rds")
 }
-S <- bind_rows(out); print(as.data.frame(S |> arrange(model, background)))
+S <- bind_rows(out); write.csv(S, "output/sens_background_by_model.csv", row.names = FALSE); print(as.data.frame(S |> arrange(model, background)))
 w <- S |> tidyr::pivot_wider(names_from = background, values_from = c(r_pooled, rmse_pooled, bias_pooled, r_brazil, bias_brazil, r_month_brazil, n_sound)); 
 cat("\nmedias entre modelos:\n"); print(as.data.frame(S |> group_by(background) |> summarise(across(c(r_pooled, rmse_pooled, bias_pooled, r_brazil, bias_brazil, r_month_brazil), mean))))
 cat("FIM\n")

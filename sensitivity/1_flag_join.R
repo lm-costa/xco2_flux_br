@@ -1,12 +1,5 @@
-suppressMessages(library(dplyr)); setwd("D:/R/xco2_flux_br")
-nc <- ncdf4::nc_open("data-raw/OCO2.nc")
-fl <- data.frame(lon = as.numeric(ncdf4::ncvar_get(nc, "longitude")), lat = as.numeric(ncdf4::ncvar_get(nc, "latitude")), time = as.numeric(ncdf4::ncvar_get(nc, "time")), flag = as.integer(ncdf4::ncvar_get(nc, "assimilate_flag")))
-ncdf4::nc_close(nc)
-cat("global flags:\n"); print(table(fl$flag, useNA = "ifany"))
-ens <- readRDS("data/xco2_pre_processed/ensemble/ensemble__IS.rds")
-fl$k <- paste(fl$time, round(fl$lon, 4), round(fl$lat, 4)); ens$k <- paste(ens$time, round(ens$lon, 4), round(ens$lat, 4))
-cat("dup keys no nc:", sum(duplicated(fl$k)), " ens:", sum(duplicated(ens$k)), "\n")
-m <- match(ens$k, fl$k); cat("sondagens sem correspondencia:", sum(is.na(m)), "de", nrow(ens), "\n")
-ens$assimilate_flag <- fl$flag[m]
-cat("flags no Brasil (ensemble IS):\n"); print(table(ens$assimilate_flag, useNA = "ifany")); print(round(prop.table(table(ens$assimilate_flag)), 3))
-ens$k <- NULL; saveRDS(ens, "C:/Users/luism/AppData/Local/Temp/ens_flag.rds")
+# Contagem do assimilate_flag nas sondagens do ensemble IS (a juncao em si esta em r/mip_groups.R: add_assimilate_flag)
+suppressMessages(library(dplyr)); setwd("D:/R/xco2_flux_br"); source("r/mip_groups.R")
+ens <- add_assimilate_flag(readRDS("data/xco2_pre_processed/ensemble/ensemble__IS.rds"))
+ens$year <- as.integer(format(ens$datetime, "%Y")); ens <- ens[ens$year %in% 2015:2023, ]
+cat("flags nas sondagens do Brasil (2015-2023):\n"); print(table(ens$assimilate_flag, useNA = "ifany")); print(round(prop.table(table(ens$assimilate_flag)), 3))

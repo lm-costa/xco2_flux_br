@@ -32,10 +32,18 @@ mip_extractor(
 
 )
 
-## ensemble of XCO2 data by experiments
+## Choices of the main analysis (suggested by D. Baker; the alternatives are in sensitivity/):
+##  - flags_use: OCO-2 soundings used. The MIP inversions assimilated only assimilate_flag == 1 (2 = withheld, 0 = not
+##    assimilated; the flag-0 soundings have the largest near-cloud biases), so the base case uses flag 1 only.
+##  - low_order_groups (r/mip_groups.R): CTE-FMI, CT, WOMBAT-GC and WOMBAT-TM5 solve for broad regional scalings and cannot
+##    reproduce the grid-scale pattern, so they are removed from the IS background (delta) and from the LNLGIS reference.
+flags_use <- 1
+
+## ensemble of XCO2 data by experiments (IS background without the low-order groups)
 mip_ensemble(
   in_dir = 'data/xco2_pre_processed',
-  experiments = 'IS'
+  experiments = 'IS',
+  exclude = low_order_groups
 )
 
 ## Flux submodel and expirement extraction considering a geometry
@@ -54,6 +62,10 @@ mip_ensemble(
 #                               submissions = "EnsStd",
 #                               experiments = "LNLGIS")
 
+## Reference flux: mean (data/Fluxes_MIP) and standard deviation (data/Fluxes_MIP_std) of the LNLGIS net flux among the
+## groups, without the low-order groups. The files with the 16 groups (MIP EnsMean/EnsStd) are in data/backup_16groups/.
+# flux_ensemble("data/Fluxes_MIP_completo", experiment = "LNLGIS", exclude = low_order_groups)
+
 df_flux <- list.files('data/Fluxes_MIP',full.names = T)
 df_flux_std <- list.files('data/Fluxes_MIP_std',full.names = T)
 
@@ -69,6 +81,11 @@ df <- readr::read_rds(
   list.files('data/xco2_pre_processed/ensemble',
              full.names = T)
 )
+
+# assimilate_flag of each sounding (from the raw OCO2.nc) and selection of the flags used
+df <- add_assimilate_flag(df, 'data-raw/OCO2.nc')
+table(df$assimilate_flag)
+df <- df |> dplyr::filter(assimilate_flag %in% flags_use)
 
 ## general view
 df |>
@@ -388,8 +405,8 @@ plot_seasonal_cycle(mmm$seasonal, "figs_manuscript/supp_seasonal_cycle.png")
 
 # 9. Comparacao com o incremento do OCO-2 no MIP (LNLGIS - IS) ----------------------------------------------------------------
 #    O delta usa o Xco2 do experimento IS como fundo, entao representa o que o OCO-2 acrescenta a rede in situ. A referencia
-#    coerente e a diferenca LNLGIS - IS (grupo a grupo, 16 grupos), e nao o net_flux total do LNLGIS.
-inc <- mip_increment("data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS")
+#    coerente e a diferenca LNLGIS - IS (grupo a grupo, 12 grupos, sem os de baixa ordem), e nao o net_flux total do LNLGIS.
+inc <- mip_increment("data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", exclude = low_order_groups)
 full_lnlgis <- readr::read_rds(list.files("data/Fluxes_MIP", full.names = TRUE)) |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
 df0 <- df_comp |> dplyr::select(-dplyr::any_of(c("net_flux", "land_flux", "ocean_flux", "fossil_flux", "time", "datetime")))
 cmp_inc <- compare_increment(df0, inc, full_lnlgis, biomas, min_days = 1, ref_factor = 1)

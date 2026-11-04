@@ -2,13 +2,13 @@ suppressMessages({library(dplyr); library(tidyr); library(ggplot2); library(patc
 setwd("D:/R/xco2_flux_br"); out <- "figs_sensitivity"
 en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
 th <- theme_minimal(base_size = 11) + theme(panel.grid.minor = element_blank(), plot.title = element_text(face = "bold", size = 11), legend.position = "bottom")
-cv <- c("All soundings" = "#4D4D4D", "Flags 1-2 (assimilated)" = "#2a78d6", "Flag 0 (not assimilated)" = "#eb6834")
+cv <- c("Flag 1 (base case)" = "#2a78d6", "All soundings (flags 0, 1, 2)" = "#4D4D4D", "Flag 0 (not assimilated)" = "#eb6834")
 
 # ---- 1. assimilate_flag
 S <- read.csv("output/sens_assimilate_flag.csv", check.names = FALSE) |>
-  mutate(variant = factor(recode(variant, "todas" = "All soundings", "flag 1-2" = "Flags 1-2 (assimilated)", "flag 0" = "Flag 0 (not assimilated)"), levels = names(cv)),
+  mutate(variant = factor(recode(variant, "flag 1" = "Flag 1 (base case)", "todas" = "All soundings (flags 0, 1, 2)", "flag 0" = "Flag 0 (not assimilated)"), levels = names(cv)),
          group = factor(en[group], levels = unname(en)))
-ens <- readRDS("C:/Users/luism/AppData/Local/Temp/ens_flag.rds") |> mutate(delta = xco2 - xco2_ens_mean, year = as.integer(format(datetime, "%Y"))) |> filter(year %in% 2015:2023)
+source("D:/R/xco2_flux_br/r/mip_groups.R"); ens <- add_assimilate_flag(readRDS("data/xco2_pre_processed/ensemble/ensemble__IS.rds")) |> mutate(delta = xco2 - xco2_ens_mean, year = as.integer(format(datetime, "%Y"))) |> filter(year %in% 2015:2023)
 d <- ens |> mutate(flag = factor(assimilate_flag, levels = 0:2, labels = c("0", "1", "2"))) |> group_by(flag) |> summarise(n = n(), m = mean(delta), se = sd(delta) / sqrt(n()), .groups = "drop")
 d$lab <- paste0(d$flag, "
 (n = ", format(d$n, big.mark = ","), ")")
@@ -25,9 +25,9 @@ p1 <- (pa | pb) / (pc | pd) + plot_layout(guides = "collect") & theme(legend.pos
 ggsave(file.path(out, "sens_assimilate_flag.png"), p1, width = 12, height = 9, dpi = 300, bg = "white")
 
 # ---- 2. IS de cada modelo como fundo
-B <- read.csv("output/sens_background_by_model.csv") |> mutate(background = factor(background, levels = c("ensemble mean", "own IS"), labels = c("Ensemble mean of the IS (default)", "IS of the same group")))
+B <- read.csv("output/sens_background_by_model.csv") |> mutate(background = factor(background, levels = c("ensemble mean", "own IS"), labels = c("Ensemble mean of the IS (base case)", "IS of the same group")))
 ord <- B |> filter(background == levels(background)[1]) |> arrange(r_pooled) |> pull(model); B$model <- factor(B$model, levels = ord)
-cb <- c("Ensemble mean of the IS (default)" = "#2a78d6", "IS of the same group" = "#eb6834")
+cb <- c("Ensemble mean of the IS (base case)" = "#2a78d6", "IS of the same group" = "#eb6834")
 dum <- function(y, lab, ttl, ref0 = FALSE) { w <- B |> select(model, background, v = all_of(y)) |> pivot_wider(names_from = background, values_from = v)
   p <- ggplot(B, aes(.data[[y]], model)) + geom_segment(data = w, aes(x = .data[[names(w)[2]]], xend = .data[[names(w)[3]]], y = model, yend = model), colour = "grey70", linewidth = 0.6, inherit.aes = FALSE) +
     geom_point(aes(colour = background), size = 2.6) + scale_colour_manual(values = cb, name = NULL) + labs(x = lab, y = NULL, title = ttl) + th
