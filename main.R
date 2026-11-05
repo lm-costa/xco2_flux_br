@@ -44,6 +44,11 @@ flags_use <- 1
 ##  - flag0_weight: NULL = all soundings used weigh the same; a number (e.g. 0.5) is the weight of the flag-0 soundings in the
 ##    daily and monthly means (the flag 1 and 2 soundings weigh 1); use it with flags_use <- c(0, 1, 2)
 ref_experiment <- "LNLGIS"
+
+## Branch sens-3-modelos: only the three highest-resolution groups (CAMS, TM5-4DVAR and NISMON-CO2) form the IS background (delta),
+## the reference flux and the OCO-2 increment; the other groups are excluded everywhere low_order_groups is used.
+best_groups <- c("CAMS", "TM5-4DVAR", "NISMON-CO2")
+low_order_groups <- c("Ames", "CMS-Flux", "CMS-MFlux", "CT", "CTE-FMI", "GCAS", "GONGGA", "JHU", "MAGI", "NTFVAR", "PCTM", "WOMBAT-GC", "WOMBAT-TM5")
 flag0_weight   <- NULL
 
 ## ensemble of XCO2 data by experiments (IS background without the low-order groups)
