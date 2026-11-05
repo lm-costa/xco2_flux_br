@@ -42,6 +42,9 @@
 #'                 linhas se repetem por submission/experimento.
 #' @param join     "inner" (só células/meses com XCO2 e fluxo) ou "left"
 #'                 (mantém todas as células/meses com XCO2).
+#' @param weight   Nome de uma coluna de pesos por sondagem (ex.: 0.5 nas sondagens flag 0 e 1 nas demais);
+#'                 NULL = todas pesam igual. No "dois_estagios" o peso entra na média do dia, e o peso do
+#'                 dia (média dos pesos das sondagens) entra na média do mês e na incerteza da célula.
 #' @param out_file Se informado, salva o resultado em .rds neste caminho.
 #'
 #' @return tibble com uma linha por célula x mês (x experimento, se existir nas
@@ -60,7 +63,8 @@ agg_xco2_flux <- function(xco2,
                           rho      = NULL,
                           by_experiment = FALSE,
                           join     = c("inner", "left"),
-                          out_file = NULL) {
+                          out_file = NULL,
+                          weight   = NULL) {
 
   method <- match.arg(method)
   join   <- match.arg(join)
@@ -103,6 +107,10 @@ agg_xco2_flux <- function(xco2,
   xco2$year  <- as.integer(format(xco2$datetime, "%Y"))
   xco2$month <- as.integer(format(xco2$datetime, "%m"))
   xco2$day   <- as.Date(xco2$datetime)
+  if (!is.null(weight)) {
+    if (!weight %in% names(xco2)) stop("Coluna de pesos '", weight, "' não encontrada em xco2.")
+    xco2$wgt_ <- xco2[[weight]]
+  } else xco2$wgt_ <- 1
 
   # ---- variáveis a agregar -------------------------------------------------
   if (is.null(vars)) {
@@ -146,8 +154,9 @@ agg_xco2_flux <- function(xco2,
       dplyr::group_by(dplyr::across(dplyr::all_of(c(gkeys, "day")))) |>
       dplyr::summarise(
         n_sound_day = dplyr::n(),
-        dplyr::across(dplyr::all_of(vars_d), ~ mean(.x, na.rm = TRUE), .names = "{.col}"),
-        dplyr::across(dplyr::all_of(sigma_cols), ~ mean(.x, na.rm = TRUE), .names = "{.col}"),
+        w_day = mean(wgt_),
+        dplyr::across(dplyr::all_of(vars_d), ~ stats::weighted.mean(.x, wgt_, na.rm = TRUE), .names = "{.col}"),
+        dplyr::across(dplyr::all_of(sigma_cols), ~ stats::weighted.mean(.x, wgt_, na.rm = TRUE), .names = "{.col}"),
         .groups = "drop"
       )
 
@@ -161,7 +170,7 @@ agg_xco2_flux <- function(xco2,
         dplyr::across(
           dplyr::all_of(vars_d),
           list(
-            mean = ~ mean(.x, na.rm = TRUE),
+            mean = ~ stats::weighted.mean(.x, w_day, na.rm = TRUE),
             sd   = ~ stats::sd(.x, na.rm = TRUE),
             sem  = ~ stats::sd(.x, na.rm = TRUE) / sqrt(sum(!is.na(.x)))
           ),
@@ -169,7 +178,7 @@ agg_xco2_flux <- function(xco2,
         ),
         dplyr::across(
           dplyr::all_of(sigma_cols),
-          ~ sqrt(sum(.x^2, na.rm = TRUE)) / dplyr::n(),
+          ~ sqrt(sum((.x * w_day)^2, na.rm = TRUE)) / sum(w_day),
           .names = "{.col}_cell"
         ),
         .groups = "drop"

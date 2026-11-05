@@ -39,6 +39,13 @@ mip_extractor(
 ##    reproduce the grid-scale pattern, so they are removed from the IS background (delta) and from the LNLGIS reference.
 flags_use <- 1
 
+## Settings that the sensitivity branches change (the base case is below):
+##  - ref_experiment: MIP experiment of the reference flux ("LNLGIS"; "LNLGOGIS" also uses the ocean data)
+##  - flag0_weight: NULL = all soundings used weigh the same; a number (e.g. 0.5) is the weight of the flag-0 soundings in the
+##    daily and monthly means (the flag 1 and 2 soundings weigh 1); use it with flags_use <- c(0, 1, 2)
+ref_experiment <- "LNLGIS"
+flag0_weight   <- NULL
+
 ## ensemble of XCO2 data by experiments (IS background without the low-order groups)
 mip_ensemble(
   in_dir = 'data/xco2_pre_processed',
@@ -64,7 +71,7 @@ mip_ensemble(
 
 ## Reference flux: mean (data/Fluxes_MIP) and standard deviation (data/Fluxes_MIP_std) of the LNLGIS net flux among the
 ## groups, without the low-order groups. The files with the 16 groups (MIP EnsMean/EnsStd) are in data/backup_16groups/.
-# flux_ensemble("data/Fluxes_MIP_completo", experiment = "LNLGIS", exclude = low_order_groups)
+# flux_ensemble("data/Fluxes_MIP_completo", experiment = ref_experiment, exclude = low_order_groups)
 
 df_flux <- list.files('data/Fluxes_MIP',full.names = T)
 df_flux_std <- list.files('data/Fluxes_MIP_std',full.names = T)
@@ -152,6 +159,7 @@ biome_of <- function(xy) {                       # bioma de cada sondagem; fora 
 }
 df_n$biome <- biome_of(df_n)
 df_n$flux_fraction <- fa_mult * ifelse(df_n$biome %in% 'Amazônia', fa_amazon, fa_other)   # 0.10 (Amazônia) e 0.36
+df_n$w <- if (is.null(flag0_weight)) 1 else ifelse(df_n$assimilate_flag == 0, flag0_weight, 1)   # peso da sondagem nas médias
 
 df_n <- fco2_from_delta(
   df_n,
@@ -175,6 +183,7 @@ df_comp <- agg_xco2_flux(
   sigma = 'sigma_f',
   min_days = 1,
   join='left',
+  weight = if (is.null(flag0_weight)) NULL else 'w',
   out_file = 'data/comparison_new.rds',
 
 )
@@ -387,7 +396,7 @@ cmp_def$pooled;  cmp_def$by_year;  cmp_def$within_cell;  cmp_def$classes;  cmp_d
 
 # 8. Comparação modelo a modelo (OCO-2 MIP, experimento LNLGIS) e figuras suplementares ------------------------------------
 #    balanço anual por bioma x ano: cada grupo do MIP (x) contra o estimado (y), com r e p (Pearson)
-mm <- compare_models(res$cells, "data/Fluxes_MIP_completo", experiment = "LNLGIS")
+mm <- compare_models(res$cells, "data/Fluxes_MIP_completo", experiment = ref_experiment)
 mm$metrics; mm$metrics_brasil
 saveRDS(mm, "output/compare_models.rds")
 plot_models(mm, "figs_manuscript/supp_model_by_model.png")
@@ -395,7 +404,7 @@ plot_biome_scatter(res$balance_year, "figs_manuscript/supp_biome_scatter.png")
 
 # 8b. Médias mensais e ciclo sazonal, modelo a modelo (g C m-2 d-1) -----------------------------------------------------------------
 #     monthly = grupo x ano x mês; seasonal = grupo x mês do calendário; r e p (Pearson) pooled nos 6 biomas
-mmm <- compare_models_monthly(res$cells, "data/Fluxes_MIP_completo", experiment = "LNLGIS")
+mmm <- compare_models_monthly(res$cells, "data/Fluxes_MIP_completo", experiment = ref_experiment)
 mmm$metrics
 saveRDS(mmm, "output/compare_models_monthly.rds")
 met <- mmm$metrics
@@ -406,7 +415,7 @@ plot_seasonal_cycle(mmm$seasonal, "figs_manuscript/supp_seasonal_cycle.png")
 # 9. Comparacao com o incremento do OCO-2 no MIP (LNLGIS - IS) ----------------------------------------------------------------
 #    O delta usa o Xco2 do experimento IS como fundo, entao representa o que o OCO-2 acrescenta a rede in situ. A referencia
 #    coerente e a diferenca LNLGIS - IS (grupo a grupo, 12 grupos, sem os de baixa ordem), e nao o net_flux total do LNLGIS.
-inc <- mip_increment("data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", exclude = low_order_groups)
+inc <- mip_increment("data/Fluxes_MIP_completo", exp_a = ref_experiment, exp_b = "IS", exclude = low_order_groups)
 full_lnlgis <- readr::read_rds(list.files("data/Fluxes_MIP", full.names = TRUE)) |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
 df0 <- df_comp |> dplyr::select(-dplyr::any_of(c("net_flux", "land_flux", "ocean_flux", "fossil_flux", "time", "datetime")))
 cmp_inc <- compare_increment(df0, inc, full_lnlgis, biomas, min_days = 1, ref_factor = 1)
