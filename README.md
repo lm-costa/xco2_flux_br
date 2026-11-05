@@ -292,3 +292,7 @@ Pasta `sensitivity/` (rodar depois do `main.R`): `1_flag_join.R` conta os flags;
 `6_flag1_ref12.R`, `7_figs_flag1_ref12.R` e `8_make_pptx.ps1` são os testes exploratórios que levaram à mudança do caso base.
 Resultado: com todas as sondagens o viés é +99 Tg C/ano (o offset de +0,27 ppm vem das sondagens com flag 0, 44% do total); com flag 1 ele passa a −63 Tg C/ano, com r anual de 0,65 no Brasil;
 usar o IS de cada grupo como fundo piora o acordo em média.
+
+## Branch `sens-peso-flag0`
+
+Sensitivity test requested by D. Baker: all OCO-2 soundings are used (`flags_use <- c(0, 1, 2)`) but the flag-0 soundings (not assimilated by the MIP) weigh 0.5 in the daily and monthly means, and the flag 1 and 2 soundings weigh 1 (`flag0_weight <- 0.5` in `main.R`, `weight` argument of `agg_xco2_flux()`). The reference is the LNLGIS flux of the 12 groups, as in the base case. All results in `output/` and all figures were regenerated with `main.R` followed by `manuscript_figs.R`. Note that the weight does not change the estimate of cell-months that only have flag-0 soundings.
