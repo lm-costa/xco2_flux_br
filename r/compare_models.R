@@ -7,10 +7,23 @@
 #' @param cells      `res$cells` de compare_flux(): lon, lat, year, month, biome, est (g C m-2 d-1), area_m2...
 #' @param model_dir  pasta com os rds por modelo
 #' @param experiment experimento (padrão "LNLGIS"); arquivos EnsMean/EnsStd são ignorados
+#' @param subtract   experimento a subtrair de cada grupo (ex.: "IS", para a referência LNLGIS - IS); NULL = fluxo total
 #' @param min_cells  mínimo de células pareadas no bioma-ano para o ponto entrar
 #' @param km_per_degree km por grau (igual ao compare_flux)
 #' @return lista: balance (modelo, grupo, ano, est_TgC, mod_TgC, n_cells), metrics (r, p, rho, RMSE, bias por modelo)
-compare_models <- function(cells, model_dir = "data/Fluxes_MIP_completo", experiment = "LNLGIS",
+
+#' Fluxo net de um grupo (land + ocean); com `subtract`, o fluxo do mesmo grupo no experimento `subtract` e retirado (ex.: LNLGIS - IS)
+.read_net <- function(f, subtract = NULL) {
+  rd <- function(f) { m <- readRDS(f); if (!"net_flux" %in% names(m)) m$net_flux <- m$land_flux + m$ocean_flux
+    m$lon <- round(m$lon, 4); m$lat <- round(m$lat, 4); m[, c("lon", "lat", "year", "month", "net_flux")] }
+  m <- rd(f)
+  if (is.null(subtract)) return(m)
+  fb <- file.path(dirname(f), paste0(sub("__.*$", "", basename(f)), "__", subtract, ".rds"))
+  if (!file.exists(fb)) return(m[0, ])
+  b <- rd(fb); names(b)[5] <- "net_b"
+  m <- merge(m, b, by = c("lon", "lat", "year", "month")); m$net_flux <- m$net_flux - m$net_b; m[, c("lon", "lat", "year", "month", "net_flux")]
+}
+compare_models <- function(cells, model_dir = "data/Fluxes_MIP_completo", experiment = "LNLGIS", subtract = NULL,
                            min_cells = 1, km_per_degree = 110) {
   fs <- list.files(model_dir, paste0("__", experiment, "\\.rds$"), full.names = TRUE)
   fs <- fs[!grepl("EnsMean|EnsStd", fs)]
@@ -20,10 +33,7 @@ compare_models <- function(cells, model_dir = "data/Fluxes_MIP_completo", experi
   w_area <- (km_per_degree * 1e3)^2 / 1e12                           # g -> Tg e m2
   bal <- lapply(fs, function(f) {
     mod <- sub("__.*$", "", basename(f))
-    m <- readRDS(f)
-    if (!"net_flux" %in% names(m)) m$net_flux <- m$land_flux + m$ocean_flux   # net = land + ocean (sem fóssil)
-    m <- m[, c("lon", "lat", "year", "month", "net_flux")]
-    m$lon <- round(m$lon, 4); m$lat <- round(m$lat, 4)
+    m <- .read_net(f, subtract)   # net = land + ocean (sem fóssil); com `subtract`, menos o experimento subtract
     d <- merge(cells[, c("lon", "lat", "year", "month", "biome", "est")], m, by = c("lon", "lat", "year", "month"))
     d <- d[is.finite(d$est) & is.finite(d$net_flux), ]
     d$w <- w_area * ndays(d$year, d$month)
@@ -115,16 +125,13 @@ plot_biome_scatter <- function(by, out = "figs_manuscript/supp_biome_scatter.png
 #'
 #' @param cells res$cells de compare_flux()
 #' @return lista: monthly, seasonal (model, group, ..., est, mod) e metrics (r, p, rho, RMSE, bias por escala, nível e modelo)
-compare_models_monthly <- function(cells, model_dir = "data/Fluxes_MIP_completo", experiment = "LNLGIS") {
+compare_models_monthly <- function(cells, model_dir = "data/Fluxes_MIP_completo", experiment = "LNLGIS", subtract = NULL) {
   fs <- list.files(model_dir, paste0("__", experiment, "\\.rds$"), full.names = TRUE)
   fs <- fs[!grepl("EnsStd", fs)]
   cells$lon <- round(cells$lon, 4); cells$lat <- round(cells$lat, 4)
   mon <- lapply(fs, function(f) {
-    m <- readRDS(f)
-    if (!"net_flux" %in% names(m)) m$net_flux <- m$land_flux + m$ocean_flux
-    m$lon <- round(m$lon, 4); m$lat <- round(m$lat, 4)
-    d <- merge(cells[, c("lon", "lat", "year", "month", "biome", "est")], m[, c("lon", "lat", "year", "month", "net_flux")],
-               by = c("lon", "lat", "year", "month"))
+    m <- .read_net(f, subtract)
+    d <- merge(cells[, c("lon", "lat", "year", "month", "biome", "est")], m, by = c("lon", "lat", "year", "month"))
     d <- d[is.finite(d$est) & is.finite(d$net_flux), ]
     a <- aggregate(cbind(est, mod = net_flux) ~ biome + year + month, d, mean)
     br <- aggregate(cbind(est, mod = net_flux) ~ year + month, d, mean); br$biome <- "Brasil"

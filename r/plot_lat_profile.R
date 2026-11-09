@@ -29,7 +29,8 @@ plot_lat_profile <- function(annual,
   d$diff_annual <- d$est_annual - d$ref_annual
   d$latb <- floor(d$lat / bin) * bin + bin / 2
 
-  lab <- c(est_annual = "Delta-based estimate", ref_annual = "MIP net flux", diff_annual = "Difference (estimate - MIP)")
+  rl <- getOption("flux.ref_label", "MIP net flux"); el <- getOption("flux.est_label", "Delta-based estimate")
+  lab <- c(est_annual = el, ref_annual = rl, diff_annual = paste0("Difference (estimate - ", rl, ")"))
   long <- do.call(rbind, lapply(names(lab), function(v)
     data.frame(latb = d$latb, year = d$year, series = unname(lab[v]), value = d[[v]],
                stringsAsFactors = FALSE)))

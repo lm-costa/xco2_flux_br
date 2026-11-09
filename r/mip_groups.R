@@ -51,3 +51,23 @@ flux_ensemble <- function(model_dir = "data/Fluxes_MIP_completo", experiment = "
   saveRDS(mk(function(x) mean(x, na.rm = TRUE), "EnsMean"), mean_f); saveRDS(mk(function(x) stats::sd(x, na.rm = TRUE), "EnsStd"), std_f)
   invisible(c(mean_f, std_f))
 }
+
+#' Referência de fluxo = incremento do OCO-2 no MIP (LNLGIS - IS), grupo a grupo
+#'
+#' O delta (OCO-2 - Xco2 do IS) responde ao fluxo que o OCO-2 acrescenta ao IS (D. Baker), então a referência do artigo é a
+#' diferença LNLGIS - IS de cada grupo (mesmo transporte e mesmo prior nos dois experimentos), resumida pela média e pelo
+#' desvio entre os grupos. Escreve `EnsMean__<A>-<B>.rds` (net_flux = incremento médio; net_flux_a = fluxo médio de A;
+#' net_flux_b = fluxo médio de B; n_models) em `out_mean` e `EnsStd__<A>-<B>.rds` (net_flux = desvio do incremento entre
+#' grupos) em `out_std`. Os totais (LNLGIS e IS) ficam em `out_total`, no mesmo formato do EnsMean do MIP.
+#' @param exp_a,exp_b experimentos (A - B)
+#' @param exclude grupos excluídos (padrão: low_order_groups)
+flux_increment_ensemble <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", exclude = low_order_groups,
+                                    out_mean = "data/Fluxes_MIP", out_std = "data/Fluxes_MIP_std") {
+  inc <- mip_increment(model_dir, exp_a = exp_a, exp_b = exp_b, exclude = exclude)
+  dir.create(out_mean, recursive = TRUE, showWarnings = FALSE); dir.create(out_std, recursive = TRUE, showWarnings = FALSE)
+  nm <- paste0(exp_a, "-", exp_b)
+  mean_df <- inc |> dplyr::transmute(lon, lat, year, month, net_flux = inc_mean, net_flux_a = a_mean, net_flux_b = b_mean, n_models)
+  std_df  <- inc |> dplyr::transmute(lon, lat, year, month, net_flux = inc_sd)
+  saveRDS(mean_df, file.path(out_mean, paste0("EnsMean__", nm, ".rds"))); saveRDS(std_df, file.path(out_std, paste0("EnsStd__", nm, ".rds")))
+  invisible(list(mean = mean_df, std = std_df))
+}

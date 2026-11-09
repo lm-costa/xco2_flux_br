@@ -8,13 +8,15 @@ biome_of <- function(xy) { s2 <- sf::sf_use_s2(FALSE); on.exit(sf::sf_use_s2(s2)
   hit <- sf::st_intersects(sf::st_as_sf(xy[, c("lon", "lat")], coords = c("lon", "lat"), crs = 4326), b); idx <- vapply(hit, function(i) if (length(i)) i[1] else NA_integer_, integer(1))
   as.character(sf::st_drop_geometry(b)$name_biome)[idx] }
 # df: sondagens com delta e sigma ja calculados
-run_variant <- function(df, ref_flux = df_flux, flux_df_std = df_std, weight = NULL) {
-  df$biome <- biome_of(df); df$flux_fraction <- 2 * ifelse(df$biome %in% "Amazônia", 0.05, 0.18)
+run_variant <- function(df, ref_flux = df_flux, flux_df_std = df_std, weight = NULL, add_flux = NULL, plot = FALSE) {
+  df$biome <- biome_of(df); df$flux_fraction <- 1.3 * 0.18   # f_a = 0.18 em todos os biomas, x 1.3 (D. Baker)
   d <- fco2_from_delta(df, delta = "delta", sigma_delta = "sigma", method = "massa", tau_days = 2, flux_fraction = df$flux_fraction)
   dc <- agg_xco2_flux(d, ref_flux, vars = "fco2", method = "dois_estagios", sigma = "sigma_f", min_days = 1, join = "left", weight = weight)
   dc <- dplyr::left_join(dplyr::mutate(dc |> filter(fco2_mean > -15), lon = round(lon, 4), lat = round(lat, 4)), flux_df_std, by = c("lon", "lat", "year", "month"))
-  res <- compare_flux(dc, flux_all = ref_flux, biomes = biomas, min_days = 1, years = 2015:2023, ref_factor = 1, ref_sigma = "net_flux_sd", sigma_bars = "indep", plot = FALSE)
-  res$n_sound <- nrow(df); res
+  # add_flux (lon, lat, year, month, add_net): soma o fluxo IS a estimativa antes de comparar
+  if (!is.null(add_flux)) dc <- dplyr::left_join(dc, add_flux, by = c("lon", "lat", "year", "month")) |> dplyr::mutate(fco2_mean = fco2_mean + add_net) |> dplyr::filter(is.finite(fco2_mean))
+  res <-compare_flux(dc, flux_all = ref_flux, biomes = biomas, min_days = 1, years = 2015:2023, ref_factor = 1, ref_sigma = "net_flux_sd", sigma_bars = "indep", plot = plot)
+  res$n_sound <- nrow(df); res$dc <- dc; res
 }
 summ <- function(res, label) {
   by <- res$balance_year; fm <- res$flux_monthly; m <- res$metrics

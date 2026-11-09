@@ -6,12 +6,13 @@ biomas <- geobr::read_biomes(year = 2019) |> filter(name_biome != "Sistema Coste
 south_america <- sf::read_sf(list.files("data-raw/South_America/", pattern = "shp", full.names = TRUE)[1])
 out <- "figs_manuscript"; dir.create(out, showWarnings = FALSE)
 
+rl <- "MIP LNLGIS - IS"; options(flux.ref_label = rl)   # rotulo da referencia (igual ao main.R)
 # ---- Figs. 7 e 8: mapas anuais (estimado x MIP) e vies/RMSE, compostos a partir de figs/ ----
 fig7 <- function(file) {
   a <- readPNG("figs/map_flux_estimated.png"); b <- readPNG("figs/map_flux_reference.png")
   ragg::agg_png(file, width = 17.6, height = 9.8, units = "in", res = 200); grid.newpage(); hh <- 0.08
   for (k in 1:2) {
-    x0 <- c(0.01, 0.51)[k]; col <- c("#2a78d6", "#eb6834")[k]; lab <- c("Our estimate", "MIP net flux")[k]
+    x0 <- c(0.01, 0.51)[k]; col <- c("#2a78d6", "#eb6834")[k]; lab <- c("Our estimate", getOption("flux.ref_label", "MIP net flux"))[k]
     grid.rect(x = x0 + 0.24, y = 1 - hh / 2 - 0.005, width = 0.46, height = hh * 0.8, gp = gpar(fill = col, col = NA), just = "center")
     grid.text(lab, x = x0 + 0.24, y = 1 - hh / 2 - 0.005, gp = gpar(col = "white", fontsize = 28, fontface = "bold", fontfamily = "Arial"))
     grid.raster(list(a, b)[[k]], x = x0 + 0.24, y = (1 - hh) / 2, width = unit(0.48 * 17.6, "in"), height = unit((1 - hh) * 9.8, "in"), interpolate = TRUE)
@@ -37,7 +38,7 @@ cf <- compare_disturbance(sp$annual, fire_a$annual, value = "burned_km2", label 
 cd <- compare_disturbance(sp$annual, prodes$cell, value = "def_km2", label = "Deforestation", coverage = cov, area_land = fire_a$land, boot = 200)
 saveRDS(list(fire = cf, def = cd), "output/compare_disturbance_both.rds")
 pl <- bind_rows(cf$pooled |> mutate(driver = "Burned area"), cd$pooled |> mutate(driver = "Deforestation")) |>
-  mutate(var = factor(recode(var, est = "Our estimate", ref = "MIP net flux", bias = "Difference (estimate - MIP)"), levels = c("Our estimate", "MIP net flux", "Difference (estimate - MIP)")),
+  mutate(var = factor(recode(var, est = "Our estimate", ref = rl, bias = paste0("Difference (estimate - ", rl, ")")), levels = c("Our estimate", rl, paste0("Difference (estimate - ", rl, ")"))),
          group = factor(recode(group, "Brasil" = "Brazil", "Amazônia" = "Amazon", "Mata Atlântica" = "Atlantic Forest"), levels = rev(c("Brazil", "Amazon", "Cerrado", "Caatinga", "Atlantic Forest", "Pampa", "Pantanal"))),
          sig = ifelse(rho_lo > 0 | rho_hi < 0, "*", ""), lab = paste0(formatC(rho, format = "f", digits = 2), sig))
 p11 <- ggplot(pl, aes(var, group, fill = rho)) + geom_tile(colour = "white", linewidth = 0.6) + geom_text(aes(label = lab), size = 3.6) + facet_wrap(~driver, nrow = 1) +

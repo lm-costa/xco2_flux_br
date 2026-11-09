@@ -284,6 +284,18 @@ fatores para regiões amplas e não reproduzem o padrão em escala de célula) d
 com todos os grupos está em `data/backup_16groups/`). O incremento `LNLGIS − IS` também usa os 12 grupos. `manuscript_figs.R` (rodar depois do `main.R`) gera as figuras
 compostas do artigo (Figs. 7, 8, 11 e 12) e as tabelas de clima e de fogo/desmatamento.
 
+### Branch `delta-minus-is`: referência LNLGIS − IS, f_a = 0,18 e fator 1,3 (resposta de D. Baker de 2026-11-09)
+
+O delta (OCO-2 − XCO2 do IS) responde ao que o OCO-2 acrescenta ao fluxo do IS, então esta branch compara a estimativa com **LNLGIS − IS** (grupo a grupo, 12 grupos) em vez do
+LNLGIS total, e trata a estimativa como uma correção ao fluxo IS (o total é IS + correção). Mudanças: (1) `flux_increment_ensemble()` (`r/mip_groups.R`) grava a média e o desvio entre grupos
+de LNLGIS − IS em `data/Fluxes_MIP` e `data/Fluxes_MIP_std`; o LNLGIS total (12 grupos) fica em `data/Fluxes_MIP_total` e `data/Fluxes_MIP_std_total`; `ref_subtract <- "IS"` no `main.R` e
+o argumento `subtract` de `compare_models()`/`compare_models_monthly()`; o rótulo da referência vem de `options(flux.ref_label = "MIP LNLGIS - IS")`;
+(2) `f_a = 0,18` em todos os biomas (a Amazônia deixa de usar 0,05) e fator `fa_mult = 1,3` (antes 2), escolhido pela razão de amplitude sazonal contra LNLGIS − IS;
+(3) `is_addback()` (`r/is_addback.R`, seção 9a do `main.R`) faz o ciclo sazonal médio do IS, do incremento, do LNLGIS e da estimativa
+(`figs_increment/is_seasonal_cycle.png`) e a série mensal da estimativa + IS contra o LNLGIS (`figs_increment/is_addback_monthly.png`, `output/is_addback.rds`).
+Os testes de cenários (todos, 12 e 3 grupos; flag 1 e flags 0+1+2 com peso 0,5) estão em `sensitivity/13_lnlgis_minus_is.R` a `16_make_pptx_lnlgis_minus_is.ps1`.
+Resultado: Brasil, r anual 0,87, diferença média −15 Tg C/ano, r mensal 0,58. O IS sozinho já tem r = 0,97 com o LNLGIS mensal; a correção reduz o RMSE em algumas regiões.
+
 ### Testes de sensibilidade (comentarios de D. Baker)
 
 Pasta `sensitivity/` (rodar depois do `main.R`): `1_flag_join.R` conta os flags; `2_flag_sensitivity.R` refaz a estimativa só com flag 1 (base), com todas as sondagens e só com flag 0

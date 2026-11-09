@@ -43,7 +43,12 @@ flags_use <- 1
 ##  - ref_experiment: MIP experiment of the reference flux ("LNLGIS"; "LNLGOGIS" also uses the ocean data)
 ##  - flag0_weight: NULL = all soundings used weigh the same; a number (e.g. 0.5) is the weight of the flag-0 soundings in the
 ##    daily and monthly means (the flag 1 and 2 soundings weigh 1); use it with flags_use <- c(0, 1, 2)
+##  - ref_subtract: experiment subtracted from the reference, group by group. The delta (OCO-2 - Xco2 of the IS experiment)
+##    responds to what OCO-2 adds to the in situ constraint, so the reference of the paper is the OCO-2 increment of the MIP,
+##    LNLGIS - IS ("IS" here; NULL = total LNLGIS net flux, which also contains the part already constrained by the in situ data)
 ref_experiment <- "LNLGIS"
+ref_subtract   <- "IS"
+options(flux.ref_label = "MIP LNLGIS - IS")   # label of the reference in figures (NULL option = "MIP net flux")
 flag0_weight   <- NULL
 
 ## ensemble of XCO2 data by experiments (IS background without the low-order groups)
@@ -69,9 +74,13 @@ mip_ensemble(
 #                               submissions = "EnsStd",
 #                               experiments = "LNLGIS")
 
-## Reference flux: mean (data/Fluxes_MIP) and standard deviation (data/Fluxes_MIP_std) of the LNLGIS net flux among the
-## groups, without the low-order groups. The files with the 16 groups (MIP EnsMean/EnsStd) are in data/backup_16groups/.
-# flux_ensemble("data/Fluxes_MIP_completo", experiment = ref_experiment, exclude = low_order_groups)
+## Reference flux: mean (data/Fluxes_MIP) and standard deviation among groups (data/Fluxes_MIP_std) of the OCO-2 increment of the
+## MIP net flux, LNLGIS - IS, computed group by group and without the low-order groups. The total LNLGIS flux (12 groups) is in
+## data/Fluxes_MIP_total (and its standard deviation in data/Fluxes_MIP_std_total); the files with the 16 groups (MIP
+## EnsMean/EnsStd) are in data/backup_16groups/.
+# flux_increment_ensemble("data/Fluxes_MIP_completo", exp_a = ref_experiment, exp_b = ref_subtract, exclude = low_order_groups)
+# flux_ensemble("data/Fluxes_MIP_completo", experiment = ref_experiment, exclude = low_order_groups,
+#               out_mean = "data/Fluxes_MIP_total", out_std = "data/Fluxes_MIP_std_total")
 
 df_flux <- list.files('data/Fluxes_MIP',full.names = T)
 df_flux_std <- list.files('data/Fluxes_MIP_std',full.names = T)
@@ -146,9 +155,11 @@ df_n |>
 ############################################
 
 # f_a (Eq. 3) depende da profundidade da PBL, como sugerido por D. Baker: fração da coluna de 10 km ocupada pela PBL
-# (profundidades do ECMWF por estação, von Engeln e Teixeira, 2013), 0.05 na Amazônia e 0.18 nos demais biomas, multiplicada por 2
-# (o sinal está concentrado na metade de baixo da coluna, pois o IS cancela a parte de cima). tau = 2 dias, como no texto do artigo.
-fa_amazon <- 0.05; fa_other <- 0.18; fa_mult <- 2; tau_days <- 2
+# (profundidades do ECMWF por estação, von Engeln e Teixeira, 2013). Segundo D. Baker, o mesmo f_a (0.18) para todos os biomas
+# (com 0.05 a amplitude da Amazônia ficava pequena demais), multiplicado por 1.3 (o sinal está concentrado na metade de baixo da
+# coluna, pois o IS cancela a parte de cima; a razão de amplitude sazonal contra LNLGIS - IS indicou um fator menor que o 2 usado
+# antes). Os fluxos (e a incerteza) escalam com f_a x fa_mult. tau = 2 dias, como no texto do artigo.
+fa_amazon <- 0.18; fa_other <- 0.18; fa_mult <- 1.3; tau_days <- 2
 
 biome_of <- function(xy) {                       # bioma de cada sondagem; fora dos biomas usa o valor dos demais
   s2 <- sf::sf_use_s2(FALSE); on.exit(sf::sf_use_s2(s2))
@@ -158,7 +169,7 @@ biome_of <- function(xy) {                       # bioma de cada sondagem; fora 
   as.character(sf::st_drop_geometry(b)$name_biome)[idx]
 }
 df_n$biome <- biome_of(df_n)
-df_n$flux_fraction <- fa_mult * ifelse(df_n$biome %in% 'Amazônia', fa_amazon, fa_other)   # 0.10 (Amazônia) e 0.36
+df_n$flux_fraction <- fa_mult * ifelse(df_n$biome %in% 'Amazônia', fa_amazon, fa_other)   # 0.234 em todos os biomas
 df_n$w <- if (is.null(flag0_weight)) 1 else ifelse(df_n$assimilate_flag == 0, flag0_weight, 1)   # peso da sondagem nas médias
 
 df_n <- fco2_from_delta(
@@ -396,7 +407,7 @@ cmp_def$pooled;  cmp_def$by_year;  cmp_def$within_cell;  cmp_def$classes;  cmp_d
 
 # 8. Comparação modelo a modelo (OCO-2 MIP, experimento LNLGIS) e figuras suplementares ------------------------------------
 #    balanço anual por bioma x ano: cada grupo do MIP (x) contra o estimado (y), com r e p (Pearson)
-mm <- compare_models(res$cells, "data/Fluxes_MIP_completo", experiment = ref_experiment)
+mm <- compare_models(res$cells, "data/Fluxes_MIP_completo", experiment = ref_experiment, subtract = ref_subtract)
 mm$metrics; mm$metrics_brasil
 saveRDS(mm, "output/compare_models.rds")
 plot_models(mm, "figs_manuscript/supp_model_by_model.png")
@@ -404,7 +415,7 @@ plot_biome_scatter(res$balance_year, "figs_manuscript/supp_biome_scatter.png")
 
 # 8b. Médias mensais e ciclo sazonal, modelo a modelo (g C m-2 d-1) -----------------------------------------------------------------
 #     monthly = grupo x ano x mês; seasonal = grupo x mês do calendário; r e p (Pearson) pooled nos 6 biomas
-mmm <- compare_models_monthly(res$cells, "data/Fluxes_MIP_completo", experiment = ref_experiment)
+mmm <- compare_models_monthly(res$cells, "data/Fluxes_MIP_completo", experiment = ref_experiment, subtract = ref_subtract)
 mmm$metrics
 saveRDS(mmm, "output/compare_models_monthly.rds")
 met <- mmm$metrics
@@ -414,9 +425,10 @@ plot_seasonal_cycle(mmm$seasonal, "figs_manuscript/supp_seasonal_cycle.png")
 
 # 9. Comparacao com o incremento do OCO-2 no MIP (LNLGIS - IS) ----------------------------------------------------------------
 #    O delta usa o Xco2 do experimento IS como fundo, entao representa o que o OCO-2 acrescenta a rede in situ. A referencia
-#    coerente e a diferenca LNLGIS - IS (grupo a grupo, 12 grupos, sem os de baixa ordem), e nao o net_flux total do LNLGIS.
+#    do artigo e a diferenca LNLGIS - IS (grupo a grupo, 12 grupos, sem os de baixa ordem); aqui ela e comparada, para contraste,
+#    com o net_flux total do LNLGIS (data/Fluxes_MIP_total), que contem tambem a parte ja restrita pelo in situ.
 inc <- mip_increment("data/Fluxes_MIP_completo", exp_a = ref_experiment, exp_b = "IS", exclude = low_order_groups)
-full_lnlgis <- readr::read_rds(list.files("data/Fluxes_MIP", full.names = TRUE)) |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
+full_lnlgis <- readr::read_rds(list.files("data/Fluxes_MIP_total", full.names = TRUE)) |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
 df0 <- df_comp |> dplyr::select(-dplyr::any_of(c("net_flux", "land_flux", "ocean_flux", "fossil_flux", "time", "datetime")))
 cmp_inc <- compare_increment(df0, inc, full_lnlgis, biomas, min_days = 1, ref_factor = 1)
 cmp_inc$inc$metrics; cmp_inc$total$metrics                       # celula x mes: incremento vs total
@@ -424,6 +436,12 @@ cmp_inc$inc$balance_year; cmp_inc$total$balance_year             # balanco anual
 saveRDS(list(inc = cmp_inc$inc[c("balance_year", "metrics", "flux_monthly")], total = cmp_inc$total[c("balance_year", "metrics", "flux_monthly")]),
         "output/compare_increment.rds")
 plot_increment(cmp_inc, "figs_increment")   # series, dispersoes (anual, mensal, celula x mes) e resumo de r
+
+# 9a. Ciclo sazonal do IS, do incremento e do total, e a estimativa somada ao fluxo IS (comparada com o LNLGIS total) --------------------
+#     O IS capta o ciclo sazonal zonal aproximado dos tropicos; a estimativa e a correcao baseada no satelite, e somada ao IS recupera o total.
+isab <- is_addback(res$cells, inc, "figs_increment")
+isab$metrics; isab$amplitude
+saveRDS(isab, "output/is_addback.rds")
 
 # 9b. Fogo e desmatamento x incremento do OCO-2 (LNLGIS - IS) e x net_flux total (mesmas celulas x mes) -----------------------------
 fire   <- readRDS("data/fire/aq1km_cell_month.rds"); prodes <- readRDS("data/prodes/prodes_cell_year.rds")
