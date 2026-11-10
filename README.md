@@ -140,6 +140,7 @@ Os scripts ficam em `r/` e são carregados pelo `main.R` (`purrr::map(list.files
 | Script | Funções principais |
 |---|---|
 | `setup_pack.R` | `setup_packages()`: instala/carrega os pacotes |
+| `mip_groups.R` | `low_order_groups`, `add_assimilate_flag()` (flag de assimilação por sondagem), `flux_ensemble()` (média e desvio do fluxo entre grupos, sem os excluídos) |
 | `mip_extractor.R`, `mip_ensemble.R`, `flux_extractor.R` | `mip_extractor()`, `mip_ensemble()` (ensemble do XCO2 por sondagem), `flux_extractor()` (fluxos gradeados) |
 | `fco2_from_delta.R` | `fco2_from_delta()`: delta → fluxo (balanço de massa com `f_a` e `τ`) e propagação de incerteza |
 | `aggregation_xco2.R` | `agg_xco2_flux()`: agrega por célula × mês e junta com o fluxo |
@@ -239,7 +240,7 @@ Todas rodam a partir de `data/comparison_new.rds` e estão nas seções do `main
 | 6 e 6b | clima (NASA POWER): correlação de anomalias anuais com o fluxo estimado e o do MIP; mapas das médias climáticas | `output/compare_climate_*.rds`, `figs_climate/` |
 | 7 | fogo (AQ1KM) e desmatamento (PRODES) agregados em 1°, mapas anuais e associação (Spearman, IC por bootstrap) com os fluxos | `data/fire/`, `data/prodes/`, `figs_disturbance/`, `output/compare_*.rds` |
 | 8 e 8b | comparação modelo a modelo do MIP (balanço anual, médias mensais e ciclo sazonal) | `output/compare_models*.rds`, `figs_manuscript/` |
-| 9 e 9b | **exploratório:** comparação com o incremento do OCO-2, `LNLGIS − IS` (grupo a grupo, 16 grupos), e sua associação com fogo e desmatamento | `output/compare_increment.rds`, `output/increment_disturbance.rds`, `figs_increment/` |
+| 9 e 9b | **exploratório:** comparação com o incremento do OCO-2, `LNLGIS − IS` (grupo a grupo, 12 grupos), e sua associação com fogo e desmatamento | `output/compare_increment.rds`, `output/increment_disturbance.rds`, `figs_increment/` |
 
 As figuras do artigo e do material suplementar estão em `figs_manuscript/`, `figs_climate/`, `figs_disturbance/` e `figs_increment/`. O teste com o incremento (seções 9 e 9b) ainda é uma hipótese: depende de como o incremento é definido e não está no texto principal do artigo.
 
@@ -273,3 +274,33 @@ figs*/            figuras (figs, figs_climate, figs_disturbance, figs_increment,
 | Área queimada (AQ1KM, Coleção 2) | INPE Queimadas: https://dataserver-coids.inpe.br/queimadas/queimadas/area_queimada/colecao2/tif/ |
 | Clima (precipitação, umidade, temperatura, radiação, vento) | NASA POWER: https://power.larc.nasa.gov/ (pacote `nasapower`) |
 | Limites dos biomas (IBGE, 2019) | pacote `geobr`: https://github.com/ipeaGIT/geobr |
+
+### Caso base: flag 1 e 12 grupos do MIP (sugestão de D. Baker)
+
+O caso base usa **só as sondagens com `assimilate_flag == 1`** (as que as inversões do MIP assimilaram; `flags_use <- 1` no `main.R`; o flag vem do `OCO2.nc`
+por `add_assimilate_flag()`, em `r/mip_groups.R`) e **tira quatro grupos de baixa ordem** (`low_order_groups`: CTE-FMI, CT, WOMBAT-GC e WOMBAT-TM5, que resolvem
+fatores para regiões amplas e não reproduzem o padrão em escala de célula) do fundo IS (`mip_ensemble(..., exclude = low_order_groups)`) e da referência de fluxo
+(`flux_ensemble()`, que grava `data/Fluxes_MIP/EnsMean__LNLGIS.rds` e `data/Fluxes_MIP_std/EnsStd__LNLGIS.rds` com os 12 grupos restantes; o `EnsMean`/`EnsStd` do MIP
+com todos os grupos está em `data/backup_16groups/`). O incremento `LNLGIS − IS` também usa os 12 grupos. `manuscript_figs.R` (rodar depois do `main.R`) gera as figuras
+compostas do artigo (Figs. 7, 8, 11 e 12) e as tabelas de clima e de fogo/desmatamento.
+
+### Branch `delta-minus-is`: referência LNLGIS − IS, f_a = 0,18 e fator 1,3 (resposta de D. Baker de 2026-11-09)
+
+O delta (OCO-2 − XCO2 do IS) responde ao que o OCO-2 acrescenta ao fluxo do IS, então esta branch compara a estimativa com **LNLGIS − IS** (grupo a grupo, 12 grupos) em vez do
+LNLGIS total, e trata a estimativa como uma correção ao fluxo IS (o total é IS + correção). Mudanças: (1) `flux_increment_ensemble()` (`r/mip_groups.R`) grava a média e o desvio entre grupos
+de LNLGIS − IS em `data/Fluxes_MIP` e `data/Fluxes_MIP_std`; o LNLGIS total (12 grupos) fica em `data/Fluxes_MIP_total` e `data/Fluxes_MIP_std_total`; `ref_subtract <- "IS"` no `main.R` e
+o argumento `subtract` de `compare_models()`/`compare_models_monthly()`; o rótulo da referência vem de `options(flux.ref_label = "MIP LNLGIS - IS")`;
+(2) `f_a = 0,18` em todos os biomas (a Amazônia deixa de usar 0,05) e fator `fa_mult = 1,3` (antes 2), escolhido pela razão de amplitude sazonal contra LNLGIS − IS;
+(3) `is_addback()` (`r/is_addback.R`, seção 9a do `main.R`) faz o ciclo sazonal médio do IS, do incremento, do LNLGIS e da estimativa
+(`figs_increment/is_seasonal_cycle.png`) e a série mensal da estimativa + IS contra o LNLGIS (`figs_increment/is_addback_monthly.png`, `output/is_addback.rds`).
+Os testes de cenários (todos, 12 e 3 grupos; flag 1 e flags 0+1+2 com peso 0,5) estão em `sensitivity/13_lnlgis_minus_is.R` a `16_make_pptx_lnlgis_minus_is.ps1`.
+Resultado: Brasil, r anual 0,87, diferença média −15 Tg C/ano, r mensal 0,58. O IS sozinho já tem r = 0,97 com o LNLGIS mensal; a correção reduz o RMSE em algumas regiões.
+
+### Testes de sensibilidade (comentarios de D. Baker)
+
+Pasta `sensitivity/` (rodar depois do `main.R`): `1_flag_join.R` conta os flags; `2_flag_sensitivity.R` refaz a estimativa só com flag 1 (base), com todas as sondagens e só com flag 0
+(`output/sens_assimilate_flag.csv`); `3_background_by_model.R` usa o IS de cada grupo como fundo (só flag 1) e compara com o LNLGIS do mesmo grupo
+(`output/sens_background_by_model.csv`); `4_sensitivity_figs.R` faz as Figs. suplementares 17 e 18; `fig3_biomes_map.R` gera o mapa de biomas.
+`6_flag1_ref12.R`, `7_figs_flag1_ref12.R` e `8_make_pptx.ps1` são os testes exploratórios que levaram à mudança do caso base.
+Resultado: com todas as sondagens o viés é +99 Tg C/ano (o offset de +0,27 ppm vem das sondagens com flag 0, 44% do total); com flag 1 ele passa a −63 Tg C/ano, com r anual de 0,65 no Brasil;
+usar o IS de cada grupo como fundo piora o acordo em média.

@@ -84,7 +84,7 @@ compare_climate <- function(df_comp,
   need <- c("lon", "lat", "year", "month", est, ref)
   if (!all(need %in% names(df_comp)))
     stop("df_comp precisa de: ", paste(setdiff(need, names(df_comp)), collapse = ", "))
-  src_lab <- c(est = "Delta-based estimate", ref = "MIP net flux")
+  src_lab <- c(est = "Delta-based estimate", ref = getOption("flux.ref_label", "MIP net flux"))
 
   # ---- 1) séries completas de cada fonte (as anomalias usam a série toda) -----
   d0 <- as.data.frame(df_comp)
@@ -352,7 +352,7 @@ compare_climate <- function(df_comp,
 
 .climate_scatter <- function(long, pooled, vars, has_biome, src_lab, time_scale) {
   gg <- ggplot2::ggplot; aes <- ggplot2::aes
-  cols <- c("Delta-based estimate" = "#2a78d6", "MIP net flux" = "#e07b39")
+  cols <- setNames(c("#2a78d6", "#e07b39"), c("Delta-based estimate", getOption("flux.ref_label", "MIP net flux")))
   th <- ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
                    panel.grid.major = ggplot2::element_line(colour = "grey90", linewidth = 0.3),

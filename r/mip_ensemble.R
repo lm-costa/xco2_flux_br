@@ -12,13 +12,16 @@
 #' @param min_sub      Nº mínimo de submissions com valor válido para manter a
 #'                     observação no ensemble (padrão 1).
 #' @param overwrite    Sobrescreve arquivos existentes?
+#' @param exclude      Submissions (grupos) a excluir do ensemble, pelo nome antes de "__"
+#'                     (ex.: c("CT", "CTE-FMI")). Padrão: nenhuma.
 #'
 #' @return (invisível) vetor com os caminhos dos arquivos salvos.
 mip_ensemble <- function(in_dir,
                          experiments = "ALL",
                          out_dir     = file.path(in_dir, "ensemble"),
                          min_sub     = 1,
-                         overwrite   = TRUE) {
+                         overwrite   = TRUE,
+                         exclude     = character(0)) {
 
   stopifnot(dir.exists(in_dir))
   clean <- function(x) gsub("[^A-Za-z0-9._-]+", "_", x)
@@ -29,6 +32,11 @@ mip_ensemble <- function(in_dir,
   ok    <- grepl("__", nm, fixed = TRUE)
   files <- files[ok]
   nm    <- nm[ok]
+  if (length(exclude)) {
+    out <- sub("__.*$", "", nm) %in% exclude
+    message("Excluídas do ensemble: ", paste(unique(sub("__.*$", "", nm[out])), collapse = ", "))
+    files <- files[!out]; nm <- nm[!out]
+  }
   if (length(files) == 0) stop("Nenhum arquivo 'Submission__Experimento.rds' em ", in_dir)
 
   exp_f <- sub("^(.*?)__(.*)$", "\\2", nm, perl = TRUE)
