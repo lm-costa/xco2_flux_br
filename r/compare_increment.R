@@ -10,7 +10,7 @@
 #' @param flux coluna de fluxo (padrao "net_flux"; se nao existir, usa land_flux + ocean_flux)
 #' @param exclude grupos a excluir (nome antes de "__"), como em mip_ensemble()
 #' @return tibble: lon, lat, year, month, inc_mean, inc_sd (entre grupos), n_models, a_mean, b_mean
-mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", flux = "net_flux", exclude = character(0)) {
+mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGIS", exp_b = "IS", flux = "net_flux", exclude = character(0), by_group = FALSE) {
   lf <- function(exp) {
     f <- list.files(model_dir, paste0("__", exp, "\\.rds$"), full.names = TRUE)
     f <- f[!grepl("EnsMean|EnsStd", f)]
