@@ -62,7 +62,7 @@ compare_increment <- function(df_comp, inc, full_ref, biomes, years = 2015:2023,
   list(inc = r_inc, total = r_tot, n_cellmonths = c(inc = nrow(d_inc), total = nrow(d_tot)))
 }
 
-#' Figuras da comparacao com o incremento (LNLGOGIS - IS) e com o total (LNLGOGIS)
+#' Figuras da comparacao com o incremento (LNLGIS - IS) e com o total (LNLGIS)
 #' @param cmp saida de compare_increment() (precisa de $inc e $total com balance_year, flux_monthly e cells)
 #' @param out_dir pasta de saida
 #' @param exp_a experimento do incremento (A - IS) e do total, usado nos rotulos (padrao "LNLGIS")
@@ -70,7 +70,7 @@ plot_increment <- function(cmp, out_dir = "figs_increment", exp_a = "LNLGIS") {
   library(ggplot2); dir.create(out_dir, showWarnings = FALSE)
   en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
   lab_g <- function(x) factor(unname(en[x]), levels = unname(en))
-  nm <- c(est = "Our estimate", inc = "LNLGOGIS − IS (OCO-2 increment)", tot = "LNLGOGIS (total)")
+  nm <- c(est = "Our estimate", inc = "LNLGIS − IS (OCO-2 increment)", tot = "LNLGIS (total)")
   cols <- setNames(c("#0B6E6E", "#D55E00", "#4D4D4D"), nm); shp <- setNames(c(16, 17, 15), nm); lty <- setNames(c("solid", "solid", "22"), nm)
   th <- theme_bw(base_size = 10, base_family = "Times New Roman") + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
         strip.background = element_rect(fill = "grey92"), strip.text = element_text(face = "bold"))
@@ -136,27 +136,27 @@ plot_increment <- function(cmp, out_dir = "figs_increment", exp_a = "LNLGIS") {
     geom_point(colour = "#D55E00", alpha = 0.15, size = 0.6) + geom_smooth(method = "lm", se = FALSE, colour = "black", linewidth = 0.5, formula = y ~ x) +
     geom_text(data = s5, aes(x = lim[1], y = lim[2], label = lab), inherit.aes = FALSE, hjust = 0, vjust = 1.2, size = 2.5, family = "Times New Roman") +
     facet_wrap(~g, ncol = 4) + coord_cartesian(xlim = lim, ylim = lim) +
-    labs(x = expression("LNLGOGIS − IS (g C m"^-2*" d"^-1*")"), y = expression("Estimated flux (g C m"^-2*" d"^-1*")")) + th
+    labs(x = expression("LNLGIS − IS (g C m"^-2*" d"^-1*")"), y = expression("Estimated flux (g C m"^-2*" d"^-1*")")) + th
   save(p5, "inc_cellmonth_scatter.png", 11, 6.5)
 
   # ---- 6. resumo: r por grupo, incremento x total, anual e mensal
   rr <- function(x, f, y, scale) do.call(rbind, lapply(split(x, x$group), function(d) data.frame(g = d$group[1], scale = scale, ref = f, r = rcor(d[[y[1]]], d[[y[2]]])$r)))
-  a1 <- rr(by, "LNLGOGIS − IS", c("ref_TgC_inc", "est_TgC"), "Annual balance"); a2 <- rr(by, "LNLGOGIS (total)", c("ref_TgC_tot", "est_TgC"), "Annual balance")
-  b1 <- rr(fm, "LNLGOGIS − IS", c("ref_flux_inc", "est_flux"), "Monthly means"); b2 <- rr(fm, "LNLGOGIS (total)", c("ref_flux_tot", "est_flux"), "Monthly means")
-  d6 <- rbind(a1, a2, b1, b2); d6$g <- lab_g(d6$g); d6$ref <- factor(d6$ref, levels = c("LNLGOGIS (total)", "LNLGOGIS − IS"))
+  a1 <- rr(by, "LNLGIS − IS", c("ref_TgC_inc", "est_TgC"), "Annual balance"); a2 <- rr(by, "LNLGIS (total)", c("ref_TgC_tot", "est_TgC"), "Annual balance")
+  b1 <- rr(fm, "LNLGIS − IS", c("ref_flux_inc", "est_flux"), "Monthly means"); b2 <- rr(fm, "LNLGIS (total)", c("ref_flux_tot", "est_flux"), "Monthly means")
+  d6 <- rbind(a1, a2, b1, b2); d6$g <- lab_g(d6$g); d6$ref <- factor(d6$ref, levels = c("LNLGIS (total)", "LNLGIS − IS"))
   p6 <- ggplot(d6, aes(g, r, fill = ref)) + geom_hline(yintercept = 0, colour = "grey50") + geom_col(position = position_dodge(0.8), width = 0.75) +
     geom_text(aes(label = sprintf("%.2f", r), y = r + ifelse(r >= 0, 0.05, -0.07)), position = position_dodge(0.8), size = 2.4, family = "Times New Roman") +
-    facet_wrap(~scale, ncol = 1) + scale_fill_manual(values = c("LNLGOGIS (total)" = "#4D4D4D", "LNLGOGIS − IS" = "#D55E00")) +
+    facet_wrap(~scale, ncol = 1) + scale_fill_manual(values = c("LNLGIS (total)" = "#4D4D4D", "LNLGIS − IS" = "#D55E00")) +
     labs(x = NULL, y = "Pearson correlation (r) with the estimate", fill = "Reference") + th + theme(axis.text.x = element_text(angle = 25, hjust = 1))
   save(p6, "inc_r_summary.png", 8, 7)
   invisible(list(p1, p2, p3, p4, p5, p6))
 }
 
-#' Associacao do incremento (LNLGOGIS - IS) e do net_flux total do LNLGOGIS com fogo e desmatamento
+#' Associacao do incremento (LNLGIS - IS) e do net_flux total do LNLGIS com fogo e desmatamento
 #' Repete a analise da secao 7.5 do main (compare_disturbance) com tres series de fluxo anual por celula x ano:
 #' o delta (est), a referencia (incremento ou total) e a diferenca (estimado - referencia), nas MESMAS celulas x mes.
 #' @param df0 saida de agg_xco2_flux() filtrada, sem colunas net_flux/land_flux/ocean_flux/fossil_flux
-#' @param inc saida de mip_increment(); @param full_ref net_flux do LNLGOGIS por celula x mes
+#' @param inc saida de mip_increment(); @param full_ref net_flux do LNLGIS por celula x mes
 #' @param fire,prodes listas salvas por aq1km_aggregate() e prodes_aggregate(); @param prodes_cov biomas x anos com dado no PRODES
 #' @return lista: fire_inc, fire_tot, def_inc, def_tot (saidas de compare_disturbance) e annual_inc, annual_tot
 increment_disturbance <- function(df0, inc, full_ref, biomes, fire, prodes, prodes_cov, years = 2015:2023, min_months = 3, min_years = 3, ...) {
@@ -172,19 +172,19 @@ increment_disturbance <- function(df0, inc, full_ref, biomes, fire, prodes, prod
        annual_inc = a_inc, annual_tot = a_tot)
 }
 
-#' Figura: correlacao de Spearman (e IC95%) de fogo e desmatamento com o delta, o incremento (LNLGOGIS - IS) e o total (LNLGOGIS)
+#' Figura: correlacao de Spearman (e IC95%) de fogo e desmatamento com o delta, o incremento (LNLGIS - IS) e o total (LNLGIS)
 #' @param r saida de increment_disturbance()
 plot_increment_disturbance <- function(r, out = "figs_increment/inc_disturbance_rho.png") {
   library(ggplot2)
   en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
   g <- function(x, dist) { p <- x$pooled; p <- p[p$var != "bias", c("group", "var", "rho", "rho_lo", "rho_hi")]; p$dist <- dist; p }
   mk <- function(a, b, dist) { pa <- g(a, dist); pb <- g(b, dist)
-    pa$serie <- ifelse(pa$var == "est", "Our estimate", "LNLGOGIS − IS (OCO-2 increment)"); pb <- pb[pb$var == "ref", ]; pb$serie <- "LNLGOGIS (total)"; rbind(pa, pb) }
+    pa$serie <- ifelse(pa$var == "est", "Our estimate", "LNLGIS − IS (OCO-2 increment)"); pb <- pb[pb$var == "ref", ]; pb$serie <- "LNLGIS (total)"; rbind(pa, pb) }
   d <- rbind(mk(r$fire_inc, r$fire_tot, "Burned area"), mk(r$def_inc, r$def_tot, "Deforestation"))
-  d$group <- factor(unname(en[d$group]), levels = unname(en)); d$serie <- factor(d$serie, levels = c("Our estimate", "LNLGOGIS (total)", "LNLGOGIS − IS (OCO-2 increment)"))
+  d$group <- factor(unname(en[d$group]), levels = unname(en)); d$serie <- factor(d$serie, levels = c("Our estimate", "LNLGIS (total)", "LNLGIS − IS (OCO-2 increment)"))
   p <- ggplot(d, aes(group, rho, fill = serie)) + geom_hline(yintercept = 0, colour = "grey50") + geom_col(position = position_dodge(0.8), width = 0.75) +
     geom_errorbar(aes(ymin = rho_lo, ymax = rho_hi), position = position_dodge(0.8), width = 0.25, linewidth = 0.3) +
-    facet_wrap(~dist, ncol = 1) + scale_fill_manual(values = c("Our estimate" = "#0B6E6E", "LNLGOGIS (total)" = "#4D4D4D", "LNLGOGIS − IS (OCO-2 increment)" = "#D55E00")) +
+    facet_wrap(~dist, ncol = 1) + scale_fill_manual(values = c("Our estimate" = "#0B6E6E", "LNLGIS (total)" = "#4D4D4D", "LNLGIS − IS (OCO-2 increment)" = "#D55E00")) +
     labs(x = NULL, y = expression("Spearman correlation ("*rho*") with annual flux"), fill = NULL) + theme_bw(base_size = 10, base_family = "Times New Roman") +
     theme(legend.position = "bottom", panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey92"), strip.text = element_text(face = "bold"),
           axis.text.x = element_text(angle = 25, hjust = 1))

@@ -37,7 +37,7 @@ mip_extractor(
 ##    assimilated; the flag-0 soundings have the largest near-cloud biases), so the base case uses flag 1 only.
 ##  - low_order_groups (r/mip_groups.R): CTE-FMI, CT, WOMBAT-GC and WOMBAT-TM5 solve for broad regional scalings and cannot
 ##    reproduce the grid-scale pattern, so they are removed from the IS background (delta) and from the LNLGIS reference.
-flags_use <- c(0, 1, 2)
+flags_use <- 1
 
 ## Settings that the sensitivity branches change (the base case is below):
 ##  - ref_experiment: MIP experiment of the reference flux ("LNLGIS"; "LNLGOGIS" also uses the ocean data)
