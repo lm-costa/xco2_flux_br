@@ -31,7 +31,8 @@ mip_increment <- function(model_dir = "data/Fluxes_MIP_completo", exp_a = "LNLGI
   })
   all <- do.call(rbind, one)
   all <- all[is.finite(all$inc), ]
-  agg <- stats::aggregate(cbind(inc, v_a, v_b) ~ lon + lat + year + month, all, mean)
+  if (by_group) return(tibble::as_tibble(all[, c("lon", "lat", "year", "month", "group", "inc", "v_a", "v_b")]))
+  agg <-stats::aggregate(cbind(inc, v_a, v_b) ~ lon + lat + year + month, all, mean)
   sdv <- stats::aggregate(inc ~ lon + lat + year + month, all, stats::sd)
   nn <- stats::aggregate(inc ~ lon + lat + year + month, all, length)
   out <- merge(merge(agg, sdv, by = c("lon", "lat", "year", "month"), suffixes = c("_mean", "_sd")), nn, by = c("lon", "lat", "year", "month"))
@@ -64,7 +65,8 @@ compare_increment <- function(df_comp, inc, full_ref, biomes, years = 2015:2023,
 #' Figuras da comparacao com o incremento (LNLGOGIS - IS) e com o total (LNLGOGIS)
 #' @param cmp saida de compare_increment() (precisa de $inc e $total com balance_year, flux_monthly e cells)
 #' @param out_dir pasta de saida
-plot_increment <- function(cmp, out_dir = "figs_increment") {
+#' @param exp_a experimento do incremento (A - IS) e do total, usado nos rotulos (padrao "LNLGIS")
+plot_increment <- function(cmp, out_dir = "figs_increment", exp_a = "LNLGIS") {
   library(ggplot2); dir.create(out_dir, showWarnings = FALSE)
   en <- c("Brasil" = "Brazil", "Amazônia" = "Amazon", "Caatinga" = "Caatinga", "Cerrado" = "Cerrado", "Mata Atlântica" = "Atlantic Forest", "Pampa" = "Pampa", "Pantanal" = "Pantanal")
   lab_g <- function(x) factor(unname(en[x]), levels = unname(en))
