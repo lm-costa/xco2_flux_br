@@ -304,3 +304,7 @@ Pasta `sensitivity/` (rodar depois do `main.R`): `1_flag_join.R` conta os flags;
 `6_flag1_ref12.R`, `7_figs_flag1_ref12.R` e `8_make_pptx.ps1` são os testes exploratórios que levaram à mudança do caso base.
 Resultado: com todas as sondagens o viés é +99 Tg C/ano (o offset de +0,27 ppm vem das sondagens com flag 0, 44% do total); com flag 1 ele passa a −63 Tg C/ano, com r anual de 0,65 no Brasil;
 usar o IS de cada grupo como fundo piora o acordo em média.
+
+## Branch `sens-3-modelos`
+
+Sensitivity test suggested by D. Baker: only the three highest-resolution groups of the MIP (CAMS, TM5-4DVAR and NISMON-CO2) are used, and the IS background (delta), the LNLGIS reference flux and the OCO-2 increment come from the same three groups (`low_order_groups` in `main.R` lists the other 13 groups, which are excluded). Soundings with assimilate_flag 1 only, as in the base case. `data/xco2_pre_processed/ensemble`, `data/Fluxes_MIP` and `data/fluxes_MIP_std` hold the 3-group ensemble; the ensemble spread among three groups is a weak estimate of the uncertainty. All results in `output/` and all figures were regenerated with `main.R` followed by `manuscript_figs.R`.
