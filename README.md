@@ -151,8 +151,6 @@ Os scripts ficam em `r/` e são carregados pelo `main.R` (`purrr::map(list.files
 | `disturbance.R` | `aq1km_download()`, `aq1km_aggregate()`, `prodes_aggregate()`, `map_disturbance_annual()`, `save_disturbance_maps()`, `compare_disturbance()`: fogo e desmatamento |
 | `compare_models.R` | `compare_models()`, `plot_models()`, `plot_biome_scatter()`, `compare_models_monthly()`, `plot_models_flux()`, `plot_seasonal_cycle()`: comparação modelo a modelo do MIP |
 | `compare_increment.R` | `mip_increment()`, `compare_increment()`, `plot_increment()`, `increment_disturbance()`, `plot_increment_disturbance()`: comparação com o incremento do OCO-2 (LNLGIS − IS) |
-| `synthetic_test.R` | `synthetic_test()`, `plot_synthetic()`: teste controlado com dados sintéticos, delta aplicado ao XCO2 simulado pelos modelos do MIP |
-| `sampling_null.R` | `sampling_coverage()`, `null_models()`, `plot_sampling()`: cobertura do satélite, efeito da amostragem e modelos nulos por permutação |
 | `beta_fco2.R`, `compare_beta.R` | método beta (legado; ver seção 1) |
 
 Ordem de uso típica:
@@ -226,10 +224,6 @@ Do mensal para o anual e o total: a versão `indep` soma em quadratura (`sqrt(Σ
 - O transporte atmosférico não é modelado: o ΔXCO2 de uma célula reflete também os fluxos a montante. A concordância melhora em médias anuais e regionais.
 - Sinal e ruído: com os parâmetros usados, um fluxo de 0,3 g C m⁻² d⁻¹ equivale a cerca de 0,9 ppm de ΔXCO2, parecido com a incerteza de uma sondagem (≈ 1 ppm). Um deslocamento do fundo (≈ +0,27 ppm) é indistinguível de uma fonte líquida persistente.
 - Amostragem: só há células × meses com sondagens válidas (cerca de 33% da área e do tempo do Brasil, 22% na Amazônia); os balanços anuais se referem às células pareadas, não aos biomas inteiros.
-- Teste controlado (seção 10 do `main.R`): o XCO2 simulado do `LNLG` (assimila só o OCO-2, sem in situ) menos o do `IS`, convertido com `f_a` = 0,2 e `τ` = 2,5 d e comparado ao fluxo direto do `LNLGIS` do mesmo modelo, dá r mediano de 0,14 em célula × mês (de −0,09 a 0,39 entre os 16 modelos; 11 positivos) e de 0,39 no balanço anual do Brasil (13 de 16 positivos), com inclinação mediana de 0,03. Ou seja, mesmo sem erro de observação o delta recupera pouco do fluxo direto: o fluxo contém mais do que o ΔXCO2 em relação ao fundo IS. Sondagens com |Δ| > 15 ppm são descartadas (só no CTE-FMI, cujo `LNLG` tem valores espúrios de até 6000 ppm: 1080 sondagens).
-- Separação dos efeitos no teste controlado (seção 10b, `output/synthetic_scenarios.rds`, `figs_synthetic/synthetic_scenarios.png`): com a referência no fluxo direto, o r mediano do Brasil em célula × mês é 0,14 (LNLG − IS contra o LNLGIS) e 0,21 (contra o LNLG, mesma assimilação), então cerca de metade da queda vem de comparar experimentos com assimilações diferentes. Com a referência no incremento do mesmo par (LNLG − IS), que é o que o ΔXCO2 em relação ao fundo IS de fato mede, o r sobe a 0,52 (16 de 16 modelos positivos) e a inclinação a 0,12; no r anual, 0,66. Com o in situ nos dois lados (LNLGIS − IS contra o LNLGIS direto) o r é 0,18 e a inclinação 0,03, como no cenário 1. A diferença principal vem da referência conter o fluxo já restrito pelo fundo.
-- Dados reais contra o incremento `LNLG − IS` (seção 9c): r = 0,36 em célula × mês e 0,89 no balanço anual do Brasil, contra 0,19 e 0,61 com o fluxo direto do `LNLGIS`. O r supera as permutações no tempo, no espaço e em ambos no Brasil, na Amazônia, na Caatinga, no Cerrado e no Pantanal, mas não na Mata Atlântica nem no Pampa. A inclinação é 0,34, cerca de três vezes a do teste sintético equivalente (0,12). O balanço anual estimado é 1162 Tg C contra 866 do incremento (+34%): +15% na Amazônia, −47% na Caatinga. As células amostradas têm incremento médio maior que o conjunto (+0,15 g C m⁻² d⁻¹ na Amazônia).
-- Modelos nulos (seção 11): com o fluxo direto do `LNLGIS` como referência, o r em célula × mês (0,19) supera as permutações no tempo (0,13) e no espaço (0,02), então a habilidade é sobretudo espacial; no balanço anual o r não supera de forma clara o nulo no tempo (Brasil p = 0,10; Amazônia p = 0,05; demais biomas p ≥ 0,09). A Amazônia é amostrada em 7% a 15% das células × meses entre dezembro e abril, e as células amostradas têm fluxo médio maior que o conjunto (+0,06 g C m⁻² d⁻¹ na Amazônia e +0,11 na Caatinga).
 - O fundo (IS) e o fluxo de referência (LNLGIS) vêm do mesmo MIP, então a comparação não é independente. O fluxo do `LNLGIS` contém também a parte já restrita pelos dados *in situ*; ver o teste com `LNLGIS − IS` na seção 8.
 - Não há validação com observações independentes (perfis aéreos, torres de fluxo) neste repositório.
 - Poucos anos por célula (5–9): correlações anuais com fogo, desmatamento e clima são fracas e com IC largos.
@@ -290,7 +284,7 @@ fatores para regiões amplas e não reproduzem o padrão em escala de célula) d
 com todos os grupos está em `data/backup_16groups/`). O incremento `LNLGIS − IS` também usa os 12 grupos. `manuscript_figs.R` (rodar depois do `main.R`) gera as figuras
 compostas do artigo (Figs. 7, 8, 11 e 12) e as tabelas de clima e de fogo/desmatamento.
 
-### Branch `delta-minus-is`: referência LNLGIS − IS, f_a = 0,18 e fator 1,3 (resposta de D. Baker de 2026-11-09)
+### Referência do artigo: referência LNLGIS − IS, f_a = 0,18 e fator 1,3 (resposta de D. Baker de 2026-11-09)
 
 O delta (OCO-2 − XCO2 do IS) responde ao que o OCO-2 acrescenta ao fluxo do IS, então esta branch compara a estimativa com **LNLGIS − IS** (grupo a grupo, 12 grupos) em vez do
 LNLGIS total, e trata a estimativa como uma correção ao fluxo IS (o total é IS + correção). Mudanças: (1) `flux_increment_ensemble()` (`r/mip_groups.R`) grava a média e o desvio entre grupos
@@ -299,7 +293,6 @@ o argumento `subtract` de `compare_models()`/`compare_models_monthly()`; o rótu
 (2) `f_a = 0,18` em todos os biomas (a Amazônia deixa de usar 0,05) e fator `fa_mult = 1,3` (antes 2), escolhido pela razão de amplitude sazonal contra LNLGIS − IS;
 (3) `is_addback()` (`r/is_addback.R`, seção 9a do `main.R`) faz o ciclo sazonal médio do IS, do incremento, do LNLGIS e da estimativa
 (`figs_increment/is_seasonal_cycle.png`) e a série mensal da estimativa + IS contra o LNLGIS (`figs_increment/is_addback_monthly.png`, `output/is_addback.rds`).
-Os testes de cenários (todos, 12 e 3 grupos; flag 1 e flags 0+1+2 com peso 0,5) estão em `sensitivity/13_lnlgis_minus_is.R` a `16_make_pptx_lnlgis_minus_is.ps1`.
 Resultado: Brasil, r anual 0,87, diferença média −15 Tg C/ano, r mensal 0,58. O IS sozinho já tem r = 0,97 com o LNLGIS mensal; a correção reduz o RMSE em algumas regiões.
 
 ### Testes de sensibilidade (comentarios de D. Baker)
@@ -307,10 +300,6 @@ Resultado: Brasil, r anual 0,87, diferença média −15 Tg C/ano, r mensal 0,58
 Pasta `sensitivity/` (rodar depois do `main.R`): `1_flag_join.R` conta os flags; `2_flag_sensitivity.R` refaz a estimativa só com flag 1 (base), com todas as sondagens e só com flag 0
 (`output/sens_assimilate_flag.csv`); `3_background_by_model.R` usa o IS de cada grupo como fundo (só flag 1) e compara com o LNLGIS do mesmo grupo
 (`output/sens_background_by_model.csv`); `4_sensitivity_figs.R` faz as Figs. suplementares 17 e 18; `fig3_biomes_map.R` gera o mapa de biomas.
-`6_flag1_ref12.R`, `7_figs_flag1_ref12.R` e `8_make_pptx.ps1` são os testes exploratórios que levaram à mudança do caso base.
 Resultado: com todas as sondagens o viés é +99 Tg C/ano (o offset de +0,27 ppm vem das sondagens com flag 0, 44% do total); com flag 1 ele passa a −63 Tg C/ano, com r anual de 0,65 no Brasil;
 usar o IS de cada grupo como fundo piora o acordo em média.
 
-## Branch `sens-3-modelos`
-
-Sensitivity test suggested by D. Baker: only the three highest-resolution groups of the MIP (CAMS, TM5-4DVAR and NISMON-CO2) are used, and the IS background (delta), the LNLGIS reference flux and the OCO-2 increment come from the same three groups (`low_order_groups` in `main.R` lists the other 13 groups, which are excluded). Soundings with assimilate_flag 1 only, as in the base case. `data/xco2_pre_processed/ensemble`, `data/Fluxes_MIP` and `data/fluxes_MIP_std` hold the 3-group ensemble; the ensemble spread among three groups is a weak estimate of the uncertainty. All results in `output/` and all figures were regenerated with `main.R` followed by `manuscript_figs.R`.

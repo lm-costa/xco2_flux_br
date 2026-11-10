@@ -32,24 +32,21 @@ mip_extractor(
 
 )
 
-## Choices of the main analysis (suggested by D. Baker; the alternatives are in sensitivity/):
+## Choices of the main analysis (suggested by D. Baker; the sensitivity tests of the supplement are in sensitivity/):
 ##  - flags_use: OCO-2 soundings used. The MIP inversions assimilated only assimilate_flag == 1 (2 = withheld, 0 = not
 ##    assimilated; the flag-0 soundings have the largest near-cloud biases), so the base case uses flag 1 only.
 ##  - low_order_groups (r/mip_groups.R): CTE-FMI, CT, WOMBAT-GC and WOMBAT-TM5 solve for broad regional scalings and cannot
 ##    reproduce the grid-scale pattern, so they are removed from the IS background (delta) and from the LNLGIS reference.
 flags_use <- 1
 
-## Settings that the sensitivity branches change (the base case is below):
-##  - ref_experiment: MIP experiment of the reference flux ("LNLGIS"; "LNLGOGIS" also uses the ocean data)
-##  - flag0_weight: NULL = all soundings used weigh the same; a number (e.g. 0.5) is the weight of the flag-0 soundings in the
-##    daily and monthly means (the flag 1 and 2 soundings weigh 1); use it with flags_use <- c(0, 1, 2)
+## Reference settings:
+##  - ref_experiment: MIP experiment of the reference flux
 ##  - ref_subtract: experiment subtracted from the reference, group by group. The delta (OCO-2 - Xco2 of the IS experiment)
 ##    responds to what OCO-2 adds to the in situ constraint, so the reference of the paper is the OCO-2 increment of the MIP,
 ##    LNLGIS - IS ("IS" here; NULL = total LNLGIS net flux, which also contains the part already constrained by the in situ data)
 ref_experiment <- "LNLGIS"
 ref_subtract   <- "IS"
 options(flux.ref_label = "MIP LNLGIS - IS")   # label of the reference in figures (NULL option = "MIP net flux")
-flag0_weight   <- NULL
 
 ## ensemble of XCO2 data by experiments (IS background without the low-order groups)
 mip_ensemble(
@@ -170,7 +167,6 @@ biome_of <- function(xy) {                       # bioma de cada sondagem; fora 
 }
 df_n$biome <- biome_of(df_n)
 df_n$flux_fraction <- fa_mult * ifelse(df_n$biome %in% 'Amazônia', fa_amazon, fa_other)   # 0.234 em todos os biomas
-df_n$w <- if (is.null(flag0_weight)) 1 else ifelse(df_n$assimilate_flag == 0, flag0_weight, 1)   # peso da sondagem nas médias
 
 df_n <- fco2_from_delta(
   df_n,
@@ -194,7 +190,6 @@ df_comp <- agg_xco2_flux(
   sigma = 'sigma_f',
   min_days = 1,
   join='left',
-  weight = if (is.null(flag0_weight)) NULL else 'w',
   out_file = 'data/comparison_new.rds',
 
 )
@@ -454,56 +449,3 @@ plot_increment_disturbance(inc_dist, "figs_increment/inc_disturbance_rho.png")
 pw <- readRDS("data/nasa_power/power_cell_month.rds")
 clim_maps <- plot_climate_maps(pw, biomas, south_america, years = 2015:2023, out = "figs_climate/climate_maps_supp1.png")
 clim_maps$by_biome                     # media por bioma de cada variavel
-
-# 9c. Dados reais contra o incremento LNLG - IS (satelite sem in situ) -----------------------------------------------------------
-#     O LNLG assimila so o OCO-2 sobre terra, entao LNLG - IS e a referencia coerente com o delta (satelite menos fundo in situ) e
-#     nao carrega o vies das observacoes in situ do lado do satelite. Mesma comparacao da secao 9, mais amostragem e nulos nessa referencia.
-inc_lg    <- mip_increment("data/Fluxes_MIP_completo", exp_a = "LNLG", exp_b = "IS")
-full_lnlg <- readr::read_rds("data/Fluxes_MIP_completo/EnsMean__LNLG.rds") |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
-cmp_lg <- compare_increment(df0, inc_lg, full_lnlg, biomas, min_days = 1, ref_factor = 1)
-cmp_lg$inc$metrics; cmp_lg$total$metrics                         # celula x mes: incremento LNLG - IS vs total (LNLG direto)
-cmp_lg$inc$balance_year; cmp_lg$total$balance_year               # balanco anual (Tg C)
-saveRDS(list(inc = cmp_lg$inc[c("balance_year", "metrics", "flux_monthly")], total = cmp_lg$total[c("balance_year", "metrics", "flux_monthly")]),
-        "output/compare_increment_lnlg.rds")
-plot_increment(cmp_lg, "figs_increment_lnlg", exp_a = "LNLG")
-cov_lg <- sampling_coverage(cmp_lg$inc$cells, inc_lg, biomas, ref_col = "inc_mean", years = 2015:2023)
-nul_lg <- null_models(cmp_lg$inc$cells, n_perm = 1000, seed = 1)
-saveRDS(list(coverage = cov_lg, null_summary = nul_lg$summary, n_perm = nul_lg$n_perm), "output/sampling_null_lnlg.rds")
-plot_sampling(cov_lg, nul_lg, biomas, south_america, "figs_sampling_lnlg")
-
-# 10. Teste controlado com dados sinteticos: o delta aplicado ao XCO2 simulado pelos modelos do MIP ----------------------------------------------
-#     Reproduz a estimativa real com o XCO2 simulado no lugar do observado. A "observacao do satelite" e o XCO2 simulado do
-#     experimento LNLG (assimila so o OCO-2 sobre terra, sem in situ, para nao carregar o vies das observacoes in situ) e o fundo
-#     e o do experimento IS, como na estimativa real. O delta (LNLG - IS) passa pela mesma conversao (f_a, tau) e agregacao, e a
-#     referencia e o fluxo direto (net_flux) do mesmo modelo no experimento LNLGIS, a mesma referencia da comparacao real (secao 5).
-syn <- synthetic_test("data/xco2_pre_processed", "data/Fluxes_MIP_completo",
-                   exp_sim = "LNLG", exp_bkg = "IS", exp_flux = "LNLGIS",
-                   biomes = biomas, years = 2015:2023, tau_days = 2.5, flux_fraction = 0.2)
-syn$summary          # mediana (e faixa) entre os 16 modelos: r (celula x mes e anual), inclinacao, razao do balanco total, f_a/tau implicado
-syn$annual_r; syn$balance_total
-saveRDS(syn, "output/synthetic_test.rds")
-plot_synthetic(syn, "figs_synthetic")
-
-# 10b. Separando os efeitos no teste controlado: qual experimento faz o papel do satelite e qual e a referencia ----------------------
-#      1) LNLG - IS contra o fluxo direto do LNLGIS (secao 10); 2) contra o fluxo direto do LNLG (mesma assimilacao);
-#      3) contra o incremento LNLG - IS (a referencia coerente com o que o delta mede); 4) LNLGIS - IS contra o LNLGIS direto
-syn_scn <- list(
-  "1. LNLG - IS  vs  LNLGIS direct"        = syn,
-  "2. LNLG - IS  vs  LNLG direct"          = synthetic_test(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "direct"),
-  "3. LNLG - IS  vs  LNLG - IS (increment)" = synthetic_test(biomes = biomas, exp_sim = "LNLG",   exp_bkg = "IS", exp_flux = "LNLG",   ref = "increment"),
-  "4. LNLGIS - IS  vs  LNLGIS direct"      = synthetic_test(biomes = biomas, exp_sim = "LNLGIS", exp_bkg = "IS", exp_flux = "LNLGIS", ref = "direct"))
-scn <- compare_synthetic(syn_scn, "figs_synthetic")
-scn$table             # mediana e faixa entre os modelos: r (celula x mes e anual) e inclinacao, por cenario e grupo
-saveRDS(syn_scn, "output/synthetic_scenarios.rds")
-
-# 11. Amostragem do satelite e modelos nulos ------------------------------------------------------------------------------------------
-#     cobertura (fracao de celulas x meses com estimativa, por bioma e mes; Amazonia chuvosa x seca), representatividade da
-#     referencia (net_flux do LNLGIS) nas celulas amostradas e permutacao da estimativa no tempo, no espaco e em ambos
-#     (1000 permutacoes), usando as celulas x meses pareadas da secao 5 (res$cells)
-df_flux_r <- df_flux |> dplyr::mutate(lon = round(lon, 4), lat = round(lat, 4))
-cov <- sampling_coverage(res$cells, df_flux_r, biomas, ref_col = "net_flux", years = 2015:2023)
-cov$by_biome_month; cov$season_amazon; cov$effect_summary
-nul <- null_models(res$cells, n_perm = 1000, seed = 1)
-nul$summary           # observado, nulo (media, dp, percentil 95) e p por esquema x estatistica x grupo
-saveRDS(list(coverage = cov, null_summary = nul$summary, n_perm = nul$n_perm), "output/sampling_null.rds")
-plot_sampling(cov, nul, biomas, south_america, "figs_sampling")
